@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
-      - 'config.js'
+      - 'excel.js'
       - 'manifest.json'
       - 'sw.js'
       - 'logo.png'
@@ -36,7 +36,7 @@ jobs:
       - name: Chuẩn bị thư mục www
         run: |
           mkdir www
-          cp index.html config.js manifest.json sw.js logo.png icon-192.png icon-512.png www/
+          cp index.html excel.js manifest.json sw.js logo.png icon-192.png icon-512.png icon-maskable-512.png www/
 
       - name: Cài Capacitor và tạo dự án Android
         run: |
@@ -56,23 +56,41 @@ jobs:
           open(p, 'w', encoding='utf-8').write(s)
           PY
 
-      - name: Đặt biểu tượng app
+      - name: Đặt biểu tượng và màn hình chờ cho app
         run: |
           pip install pillow
           python3 - <<'PY'
-          import os
+          import os, glob
           from PIL import Image
           res = 'android/app/src/main/res'
-          src = Image.open('www/icon-512.png').convert('RGB')
-          sizes = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
-          for d, n in sizes.items():
-              img = src.resize((n, n), Image.LANCZOS)
+          icon = Image.open('www/icon-512.png').convert('RGB')
+          fore = Image.open('www/icon-maskable-512.png').convert('RGB')
+          legacy = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
+          adaptive = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}
+          for d in legacy:
+              folder = os.path.join(res, 'mipmap-' + d)
               for name in ('ic_launcher.png', 'ic_launcher_round.png'):
-                  img.save(os.path.join(res, 'mipmap-' + d, name))
-          for f in ('ic_launcher.xml', 'ic_launcher_round.xml'):
-              p = os.path.join(res, 'mipmap-anydpi-v26', f)
-              if os.path.exists(p):
-                  os.remove(p)
+                  icon.resize((legacy[d], legacy[d]), Image.LANCZOS).save(os.path.join(folder, name))
+              fore.resize((adaptive[d], adaptive[d]), Image.LANCZOS).save(os.path.join(folder, 'ic_launcher_foreground.png'))
+          # Màn hình chờ (Android 11 trở xuống): nền trắng, logo ở giữa
+          for f in glob.glob(os.path.join(res, 'drawable*', 'splash.png')):
+              os.remove(f)
+          logo = Image.open('www/logo.png').convert('RGBA')
+          w = 560
+          logo = logo.resize((w, round(logo.height * w / logo.width)), Image.LANCZOS)
+          os.makedirs(os.path.join(res, 'drawable-nodpi'), exist_ok=True)
+          logo.save(os.path.join(res, 'drawable-nodpi', 'splash_logo.png'))
+          xml = """<?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@android:color/white" />
+              <item>
+                  <bitmap android:src="@drawable/splash_logo" android:gravity="center" />
+              </item>
+          </layer-list>
+          """
+          xml = '\n'.join(line.lstrip() if i else line for i, line in enumerate(xml.split('\n')))
+          with open(os.path.join(res, 'drawable', 'splash.xml'), 'w', encoding='utf-8') as fh:
+              fh.write(xml)
           PY
 
       - name: Đóng gói APK
