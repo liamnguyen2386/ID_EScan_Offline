@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK & LAN Server
 
 on:
   workflow_dispatch:        # cho phép bấm chạy thủ công
@@ -13,10 +13,12 @@ on:
       - 'icon-*.png'
       - 'capacitor.config.json'
       - 'package.json'
+      - 'lan-server/**'
       - '.github/workflows/build-apk.yml'
 
 jobs:
   build:
+    name: Đóng gói Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Lấy mã nguồn
@@ -44,7 +46,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Thêm quyền camera
+      - name: Thêm quyền camera và cho phép đồng bộ HTTP mạng LAN nội bộ
         run: |
           python3 - <<'PY'
           p = 'android/app/src/main/AndroidManifest.xml'
@@ -52,7 +54,7 @@ jobs:
           add = ('    <uses-permission android:name="android.permission.CAMERA" />\n'
                  '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n')
           s = s.replace('</manifest>', add + '</manifest>')
-          s = s.replace('<application', '<application android:largeHeap="true"', 1)
+          s = s.replace('<application', '<application android:largeHeap="true" android:usesCleartextTraffic="true"', 1)
           open(p, 'w', encoding='utf-8').write(s)
           PY
 
@@ -107,3 +109,27 @@ jobs:
         with:
           name: ID-EScan-apk
           path: ID-EScan.apk
+
+  build-server:
+    name: Đóng gói Trạm đồng bộ LAN (Windows không cần cài đặt)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Đồng bộ excel.js và biên dịch ID-EScan-Server.exe
+        run: |
+          cp excel.js lan-server/excel.js
+          cd lan-server
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o ../ID-EScan-Server.exe .
+
+      - name: Lưu file ID-EScan-Server.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: ID-EScan-Server-Windows
+          path: ID-EScan-Server.exe
