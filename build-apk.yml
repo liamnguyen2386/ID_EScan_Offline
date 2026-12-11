@@ -1,4 +1,4 @@
-name: Build Android APK & LAN Server
+name: Build Android APK
 
 on:
   workflow_dispatch:        # cho phép bấm chạy thủ công
@@ -13,12 +13,10 @@ on:
       - 'icon-*.png'
       - 'capacitor.config.json'
       - 'package.json'
-      - 'lan-server/**'
       - '.github/workflows/build-apk.yml'
 
 jobs:
   build:
-    name: Đóng gói Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Lấy mã nguồn
@@ -35,26 +33,34 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Chuẩn bị thư mục www
-        run: |
-          mkdir www
-          cp index.html excel.js manifest.json sw.js logo.png icon-192.png icon-512.png icon-maskable-512.png www/
-
-      - name: Cài Capacitor và tạo dự án Android
+      - name: Cài gói phụ thuộc và chuẩn bị thư mục www (đóng gói bộ đọc QR ngoại tuyến)
         run: |
           npm install --no-audit --no-fund
+          mkdir -p www/vendor
+          cp index.html excel.js manifest.json sw.js logo.png icon-192.png icon-512.png icon-maskable-512.png www/
+          cp node_modules/zxing-wasm/dist/iife/reader/index.js www/vendor/zxing-reader.js
+          cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm www/vendor/zxing_reader.wasm
+          cp node_modules/html5-qrcode/html5-qrcode.min.js www/vendor/html5-qrcode.min.js
+          ls -lh www/vendor/
+
+      - name: Tạo và đồng bộ dự án Android (Capacitor)
+        run: |
           npx cap add android
           npx cap sync android
 
-      - name: Thêm quyền camera và cho phép đồng bộ HTTP mạng LAN nội bộ
+      - name: Thêm quyền camera, lấy nét và đèn flash
         run: |
           python3 - <<'PY'
           p = 'android/app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
-          add = ('    <uses-permission android:name="android.permission.CAMERA" />\n'
-                 '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n')
+          add = (
+              '    <uses-permission android:name="android.permission.CAMERA" />\n'
+              '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
+              '    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />\n'
+              '    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />\n'
+          )
           s = s.replace('</manifest>', add + '</manifest>')
-          s = s.replace('<application', '<application android:largeHeap="true" android:usesCleartextTraffic="true"', 1)
+          s = s.replace('<application', '<application android:largeHeap="true"', 1)
           open(p, 'w', encoding='utf-8').write(s)
           PY
 
@@ -109,27 +115,3 @@ jobs:
         with:
           name: ID-EScan-apk
           path: ID-EScan.apk
-
-  build-server:
-    name: Đóng gói Trạm đồng bộ LAN (Windows không cần cài đặt)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Lấy mã nguồn
-        uses: actions/checkout@v4
-
-      - name: Cài Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.24'
-
-      - name: Đồng bộ excel.js và biên dịch ID-EScan-Server.exe
-        run: |
-          cp excel.js lan-server/excel.js
-          cd lan-server
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" -o ../ID-EScan-Server.exe .
-
-      - name: Lưu file ID-EScan-Server.exe
-        uses: actions/upload-artifact@v4
-        with:
-          name: ID-EScan-Server-Windows
-          path: ID-EScan-Server.exe

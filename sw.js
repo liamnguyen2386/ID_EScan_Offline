@@ -1,4 +1,4 @@
-const CACHE_NAME = 'idescan-v3';
+const CACHE_NAME = 'idescan-v4';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -32,10 +32,9 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(req.url);
   const isSameOrigin = url.origin === self.location.origin;
-  const isQrCdn = url.hostname === 'cdn.jsdelivr.net';
+  const isQrCdn = url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fastly.jsdelivr.net';
 
   if (isSameOrigin) {
-    // Ưu tiên mạng để nhận bản cập nhật mới nhất, tự dự phòng cache khi ngoại tuyến
     event.respondWith(
       fetch(req)
         .then(res => {
@@ -48,7 +47,6 @@ self.addEventListener('fetch', event => {
         .catch(() => caches.match(req).then(hit => hit || caches.match('./index.html')))
     );
   } else if (isQrCdn) {
-    // Lưu cache thư viện đọc mã QR (JS/WASM) để dùng được khi mất mạng
     event.respondWith(
       caches.match(req).then(hit => hit || fetch(req).then(res => {
         if (res && (res.ok || res.type === 'opaque')) {
