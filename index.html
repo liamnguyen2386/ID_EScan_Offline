@@ -170,10 +170,19 @@
   .mbtn.danger-soft { background: var(--err-bg); color: var(--err); }
   .mbtn.cancel { background: #e8eef5; color: var(--ink); font-weight: 600; }
 
+  .ios-tip { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px;
+    padding: 10px 12px; border-radius: 12px; background: #eef6ff; border: 1px solid #bfd9f8;
+    color: var(--brand-dark); font-size: 13px; line-height: 1.45; }
+  .ios-tip-body { flex: 1; }
+  .ios-tip-close { flex: none; border: 0; background: #d8e9fc; color: var(--brand-dark);
+    width: 24px; height: 24px; border-radius: 50%; font-size: 15px; font-weight: 700;
+    cursor: pointer; line-height: 1; }
+
   /* Khung camera quét QR trực tiếp thời gian thực */
   #scannerOverlay { position: fixed; inset: 0; z-index: 960; background: #000; color: #fff;
-    display: flex; flex-direction: column; touch-action: manipulation; }
-  #scanVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    display: flex; flex-direction: column; touch-action: manipulation; overflow: hidden; }
+  #scanVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    transform-origin: center center; transition: transform .18s ease; }
   .scan-hud { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column;
     justify-content: space-between;
     padding: max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
@@ -233,6 +242,13 @@
   </header>
 
   <main>
+    <div class="ios-tip" id="iosTip" hidden>
+      <div class="ios-tip-body">
+        <b>Cài ra màn hình iPhone:</b> Bấm nút <b>Chia sẻ (↑)</b> ở thanh dưới Safari → chọn <b>Thêm vào Màn hình chính</b> để dùng toàn màn hình, quét ngoại tuyến và giữ dữ liệu ổn định hơn.
+      </div>
+      <button type="button" class="ios-tip-close" id="btnCloseIosTip" aria-label="Đóng hướng dẫn">×</button>
+    </div>
+
     <button class="btn" id="btnScan" type="button">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>
@@ -346,7 +362,12 @@
   const FIELD_COUNT = 7;
   const DATE_FIELDS = [4, 7];
   const LS_RECORDS = 'idescan_records_v1';
+  const LS_IOS_TIP = 'idescan_ios_tip_dismissed';
   const PAGE_SIZE = 50;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
+    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+  const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true;
 
   const $ = id => document.getElementById(id);
   $('logo').src = $('splashLogo').src;   // dùng chung một ảnh logo cho màn hình chờ và trong app
@@ -934,6 +955,26 @@
     try {
       const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       const blob = new Blob([bytes], { type: mime });
+      if (isIOS && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+        const file = new File([blob], filename, { type: mime });
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: filename,
+              text: 'Dữ liệu quét CCCD (' + ordered.length + ' bản ghi)'
+            });
+            status('✔ Đã xuất ' + ordered.length + ' bản ghi (' + scopeLabel + ') ra file ' + filename + '.', 'ok');
+            return;
+          } catch (shareErr) {
+            const msg = String((shareErr && (shareErr.name || shareErr.message)) || shareErr || '');
+            if (/abort|cancel/i.test(msg)) {
+              status('Đã đóng bảng chia sẻ file Excel.', '');
+              return;
+            }
+          }
+        }
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -1198,6 +1239,8 @@
   let continuousMode = true;
   let torchOn = false;
   let currentZoom = 1;
+  let hasHardwareZoom = false;
+  let digitalZoom = 1;
   let lastLiveText = '';
   let lastLiveTime = 0;
   let toastTimer = 0;
@@ -1221,30 +1264,46 @@
     boxTimer = setTimeout(() => { box.classList.remove('hit-ok', 'hit-dup', 'hit-err'); }, 550);
   }
 
+  function markZoomBtn(z) {
+    const btns = $('zoomBar').querySelectorAll('button');
+    btns.forEach(b => b.classList.toggle('active', Number(b.dataset.z) === z));
+  }
+
   async function applyZoom(z) {
-    if (!liveTrack) return;
-    try {
-      await liveTrack.applyConstraints({ advanced: [{ zoom: z }] });
-      currentZoom = z;
-      const btns = $('zoomBar').querySelectorAll('button');
-      btns.forEach(b => b.classList.toggle('active', Number(b.dataset.z) === z));
-    } catch (e) {}
+    currentZoom = z;
+    if (hasHardwareZoom && liveTrack) {
+      try {
+        await liveTrack.applyConstraints({ advanced: [{ zoom: z }] });
+        digitalZoom = 1;
+        $('scanVideo').style.transform = '';
+        markZoomBtn(z);
+        return;
+      } catch (e) {}
+    }
+    // Zoom kỹ thuật số + thu hẹp vùng cắt ROI độ phân giải cao (dành cho iPhone Safari không mở API zoom phần cứng)
+    digitalZoom = Math.max(1, Math.min(3, Number(z) || 1));
+    $('scanVideo').style.transform = digitalZoom > 1 ? ('scale(' + digitalZoom + ')') : '';
+    markZoomBtn(z);
   }
 
   function setupCameraControls(track) {
     liveTrack = track;
     torchOn = false;
+    hasHardwareZoom = false;
+    digitalZoom = 1;
+    $('scanVideo').style.transform = '';
     $('btnTorch').hidden = true;
     $('btnTorch').classList.remove('torch-on');
     $('zoomBar').hidden = true;
     $('zoomBar').innerHTML = '';
 
-    if (!track || typeof track.getCapabilities !== 'function') return;
     let caps = {};
-    try { caps = track.getCapabilities() || {}; } catch (e) { return; }
+    if (track && typeof track.getCapabilities === 'function') {
+      try { caps = track.getCapabilities() || {}; } catch (e) {}
+    }
 
     // Bật lấy nét tự động liên tục nếu camera hỗ trợ
-    if (Array.isArray(caps.focusMode) && caps.focusMode.indexOf('continuous') !== -1) {
+    if (track && Array.isArray(caps.focusMode) && caps.focusMode.indexOf('continuous') !== -1) {
       track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     }
 
@@ -1253,8 +1312,9 @@
       $('btnTorch').hidden = false;
     }
 
-    // Zoom phần cứng: mặc định 2x (nếu hỗ trợ) giúp đọc sắc nét mã QR nhỏ trên CCCD ở khoảng cách 18-22cm
+    // Zoom phần cứng nếu có, hoặc zoom ROI kỹ thuật số cho iPhone Safari
     if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+      hasHardwareZoom = true;
       const minZ = Number(caps.zoom.min) || 1;
       const maxZ = Number(caps.zoom.max) || 1;
       const levels = [];
@@ -1270,8 +1330,16 @@
         const preferred = levels.indexOf(2) !== -1 ? 2
                         : (levels.indexOf(1.5) !== -1 ? 1.5 : levels[0]);
         applyZoom(preferred);
+        return;
       }
     }
+
+    const fallbackLevels = [1, 1.5, 2, 3];
+    $('zoomBar').innerHTML = fallbackLevels.map(z =>
+      '<button type="button" class="zoom-btn" data-z="' + z + '">' + z + '×</button>'
+    ).join('');
+    $('zoomBar').hidden = false;
+    applyZoom(isIOS ? 2 : 1.5);
   }
 
   function stopLiveScanner() {
@@ -1286,8 +1354,13 @@
     liveStream = null;
     liveTrack = null;
     torchOn = false;
+    hasHardwareZoom = false;
+    digitalZoom = 1;
     const v = $('scanVideo');
-    if (v) v.srcObject = null;
+    if (v) {
+      v.style.transform = '';
+      v.srcObject = null;
+    }
     $('scannerOverlay').hidden = true;
   }
 
@@ -1301,13 +1374,14 @@
 
     const vw = v.videoWidth, vh = v.videoHeight;
     const shortSide = Math.min(vw, vh);
-    // 2 khung tập trung vào vùng trung tâm (độ phân giải cao cho QR nhỏ), mỗi khung thứ 3 mở rộng 92%
+    // 2 khung tập trung vùng trung tâm theo mức zoom ROI (độ phân giải cao cho QR nhỏ), mỗi khung thứ 3 mở rộng 88%
     const widePass = (liveFrameIdx % 3) === 2;
-    const cropFrac = widePass ? 0.92 : 0.64;
+    const baseCrop = hasHardwareZoom ? 0.64 : Math.max(0.30, 0.72 / Math.max(1, digitalZoom));
+    const cropFrac = widePass ? 0.88 : baseCrop;
     const cropSize = Math.round(shortSide * cropFrac);
     const sx = Math.round((vw - cropSize) / 2);
     const sy = Math.round((vh - cropSize) / 2);
-    const target = Math.min(cropSize, widePass ? 760 : 680);
+    const target = Math.min(cropSize, widePass ? 760 : 720);
 
     if (scanCanvas.width !== target || scanCanvas.height !== target) {
       scanCanvas.width = target;
@@ -1667,6 +1741,12 @@
   // ---------- Sự kiện giao diện ----------
   $('btnScan').onclick = async () => {
     if (photoBusy) return;
+    // Mở khóa âm thanh báo quét trên iOS Safari (yêu cầu khởi tạo trong thao tác chạm của người dùng)
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !audioCtx) audioCtx = new AC();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    } catch (e) {}
     const usedNative = await openNativeQrScanner();
     if (usedNative) return;
     const opened = await openLiveScanner();
@@ -1876,6 +1956,22 @@
   });
 
   // ---------- Khởi động ----------
+  if (isIOS && !NativeCCCDScanner) {
+    $('btnPhotoFallback').textContent = 'Chụp ảnh bằng Camera iPhone (khi QR nhỏ/mờ)';
+    try {
+      if (!isStandalone && !localStorage.getItem(LS_IOS_TIP)) {
+        $('iosTip').hidden = false;
+      }
+    } catch (e) {}
+  }
+  $('btnCloseIosTip').onclick = () => {
+    $('iosTip').hidden = true;
+    try { localStorage.setItem(LS_IOS_TIP, '1'); } catch (e) {}
+  };
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(() => {});
+  }
+
   initDecoders();
   loadRecords();
   render();

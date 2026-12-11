@@ -1,4 +1,4 @@
-const CACHE_NAME = 'idescan-v6';
+const CACHE_NAME = 'idescan-v7';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -8,12 +8,19 @@ const APP_ASSETS = [
   './icon-512.png',
   './icon-maskable-512.png'
 ];
+const VENDOR_ASSETS = [
+  './vendor/zxing-reader.js',
+  './vendor/zxing_reader.wasm',
+  './vendor/html5-qrcode.min.js'
+];
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_ASSETS))
-      .catch(() => {})
+      .then(async cache => {
+        await cache.addAll(APP_ASSETS).catch(() => {});
+        await Promise.all(VENDOR_ASSETS.map(u => cache.add(u).catch(() => {})));
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -32,9 +39,21 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(req.url);
   const isSameOrigin = url.origin === self.location.origin;
+  const isVendor = isSameOrigin && url.pathname.indexOf('/vendor/') !== -1;
   const isQrCdn = url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fastly.jsdelivr.net';
 
-  if (isSameOrigin) {
+  if (isVendor) {
+    // Cache-first cho thư viện giải mã QR (ZXing-WASM) để khởi động tức thì & chạy 100% offline trên iPhone
+    event.respondWith(
+      caches.match(req).then(hit => hit || fetch(req).then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }))
+    );
+  } else if (isSameOrigin) {
     event.respondWith(
       fetch(req)
         .then(res => {

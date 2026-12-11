@@ -1,0 +1,66 @@
+name: Deploy Web App (iPhone / PWA)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'excel.js'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'logo.png'
+      - 'icon-*.png'
+      - 'package.json'
+      - '.github/workflows/deploy-webapp.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Chuẩn bị gói Web App (đóng gói sẵn bộ đọc QR ngoại tuyến cho iPhone)
+        run: |
+          npm install --no-audit --no-fund
+          mkdir -p _site/vendor
+          cp index.html excel.js manifest.json sw.js logo.png icon-192.png icon-512.png icon-maskable-512.png _site/
+          cp node_modules/zxing-wasm/dist/iife/reader/index.js _site/vendor/zxing-reader.js
+          cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm _site/vendor/zxing_reader.wasm
+          cp node_modules/html5-qrcode/html5-qrcode.min.js _site/vendor/html5-qrcode.min.js
+          touch _site/.nojekyll
+          ls -lh _site/ _site/vendor/
+
+      - name: Cấu hình GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Đóng gói artifact Web App
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Xuất bản lên GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
