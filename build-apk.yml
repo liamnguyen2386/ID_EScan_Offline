@@ -13,6 +13,7 @@ on:
       - 'icon-*.png'
       - 'capacitor.config.json'
       - 'package.json'
+      - 'native-android/**'
       - '.github/workflows/build-apk.yml'
 
 jobs:
@@ -48,20 +49,77 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Thêm quyền camera, lấy nét và đèn flash
+      - name: Tích hợp bộ quét QR Native (CameraX + ML Kit Auto-Zoom) & Đọc Chip NFC
         run: |
+          cp native-android/java/com/coolermaster/idescan/*.java android/app/src/main/java/com/coolermaster/idescan/
+          ls -la android/app/src/main/java/com/coolermaster/idescan/
+
           python3 - <<'PY'
-          p = 'android/app/src/main/AndroidManifest.xml'
-          s = open(p, encoding='utf-8').read()
-          add = (
+          # 1. Cập nhật AndroidManifest.xml (quyền Camera, NFC, Vibrate & khai báo 2 Activity native)
+          mp = 'android/app/src/main/AndroidManifest.xml'
+          ms = open(mp, encoding='utf-8').read()
+          perms = (
               '    <uses-permission android:name="android.permission.CAMERA" />\n'
+              '    <uses-permission android:name="android.permission.NFC" />\n'
+              '    <uses-permission android:name="android.permission.VIBRATE" />\n'
               '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
               '    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />\n'
               '    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />\n'
+              '    <uses-feature android:name="android.hardware.nfc" android:required="false" />\n'
           )
-          s = s.replace('</manifest>', add + '</manifest>')
-          s = s.replace('<application', '<application android:largeHeap="true"', 1)
-          open(p, 'w', encoding='utf-8').write(s)
+          acts = (
+              '        <activity\n'
+              '            android:name=".NativeQrScannerActivity"\n'
+              '            android:exported="false"\n'
+              '            android:screenOrientation="portrait"\n'
+              '            android:theme="@style/Theme.AppCompat.NoActionBar" />\n'
+              '        <activity\n'
+              '            android:name=".NfcChipReaderActivity"\n'
+              '            android:exported="false"\n'
+              '            android:screenOrientation="portrait"\n'
+              '            android:theme="@style/Theme.AppCompat.NoActionBar" />\n'
+          )
+          ms = ms.replace('</application>', acts + '    </application>', 1)
+          ms = ms.replace('</manifest>', perms + '</manifest>', 1)
+          ms = ms.replace('<application', '<application android:largeHeap="true"', 1)
+          open(mp, 'w', encoding='utf-8').write(ms)
+
+          # 2. Cập nhật android/app/build.gradle (CameraX + ML Kit bundled offline + JMRTD/SCUBA/BouncyCastle)
+          gp = 'android/app/build.gradle'
+          gs = open(gp, encoding='utf-8').read()
+          packaging_block = (
+              "    packaging {\n"
+              "        resources {\n"
+              "            excludes += [\n"
+              "                'META-INF/versions/9/OSGI-INF/MANIFEST.MF',\n"
+              "                'META-INF/LICENSE*',\n"
+              "                'META-INF/NOTICE*',\n"
+              "                'META-INF/DEPENDENCIES'\n"
+              "            ]\n"
+              "        }\n"
+              "    }\n"
+          )
+          deps_block = (
+              "    // CameraX (quét QR & MRZ trực tiếp mượt, lấy nét nhanh)\n"
+              "    implementation 'androidx.camera:camera-core:1.4.2'\n"
+              "    implementation 'androidx.camera:camera-camera2:1.4.2'\n"
+              "    implementation 'androidx.camera:camera-lifecycle:1.4.2'\n"
+              "    implementation 'androidx.camera:camera-view:1.4.2'\n"
+              "    // Google ML Kit đóng gói ngoại tuyến hoàn toàn (QR Auto-Zoom + OCR MRZ)\n"
+              "    implementation 'com.google.mlkit:barcode-scanning:17.3.0'\n"
+              "    implementation 'com.google.mlkit:text-recognition:16.0.1'\n"
+              "    // JMRTD + SCUBA + BouncyCastle đọc chip NFC CCCD Việt Nam (BAC/PACE + DG13)\n"
+              "    implementation('org.jmrtd:jmrtd:0.7.42') {\n"
+              "        exclude group: 'org.bouncycastle'\n"
+              "    }\n"
+              "    implementation 'net.sf.scuba:scuba-sc-android:0.0.26'\n"
+              "    implementation 'org.bouncycastle:bcprov-jdk15to18:1.70'\n"
+              "    implementation 'org.bouncycastle:bcpkix-jdk15to18:1.70'\n"
+          )
+          assert 'android {' in gs and 'dependencies {' in gs, 'Unexpected build.gradle layout'
+          gs = gs.replace('android {\n', 'android {\n' + packaging_block, 1)
+          gs = gs.replace('dependencies {\n', 'dependencies {\n' + deps_block, 1)
+          open(gp, 'w', encoding='utf-8').write(gs)
           PY
 
       - name: Đặt biểu tượng và màn hình chờ cho app

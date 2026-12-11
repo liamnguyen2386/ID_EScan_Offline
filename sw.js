@@ -1,4 +1,4 @@
-const CACHE_NAME = 'idescan-v5';
+const CACHE_NAME = 'idescan-v6';
 const APP_ASSETS = [
   './',
   './index.html',

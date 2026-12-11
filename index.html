@@ -48,6 +48,13 @@
     box-shadow: 0 4px 12px rgba(0, 101, 202, .22); transition: transform .08s ease, background .15s ease; }
   .btn:active { background: var(--grad-dark); transform: scale(.99); }
   .btn:disabled { background: #9fb0c0; box-shadow: none; cursor: default; transform: none; }
+  .btn-nfc { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%;
+    padding: 13px 16px; font-size: 16px; font-weight: 700; border: 1.5px solid #b8d4f4;
+    border-radius: 12px; margin-bottom: 10px; text-align: center; cursor: pointer;
+    background: #eef6ff; color: var(--brand-dark);
+    transition: transform .08s ease, background .15s ease; }
+  .btn-nfc:active { background: #d9ebff; transform: scale(.99); }
+  .btn-nfc:disabled { opacity: .45; cursor: default; transform: none; }
 
   .actions { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; margin-bottom: 10px; }
   .btn-sub { display: flex; align-items: center; justify-content: center; gap: 7px;
@@ -96,6 +103,9 @@
   .rec-title { font-size: 15.5px; font-weight: 700; color: var(--ink); word-break: break-word; }
   .rec-stt { display: inline-block; font-size: 11.5px; font-weight: 700; color: var(--brand-dark);
     background: #e3eefa; padding: 1px 6px; border-radius: 6px; margin-right: 6px; vertical-align: 1px; }
+  .rec-src { display: inline-block; font-size: 10.5px; font-weight: 700; color: #027570;
+    background: #e0f5f3; padding: 1px 5px; border-radius: 5px; margin-left: 6px; vertical-align: 1px; }
+  .rec-src.mrz { color: var(--warn); background: var(--warn-bg); }
   .rec-sub { font-size: 13.5px; color: var(--muted); margin-top: 3px; word-break: break-word; }
   .rec-sub strong { color: var(--ink); font-weight: 600; }
   .rec-side { display: flex; align-items: center; gap: 6px; flex: none; }
@@ -231,6 +241,14 @@
         <rect x="7" y="13" width="4" height="4" rx="0.5"/><path d="M13 13h4v4h-4"/>
       </svg>
       <span>Scan QR</span>
+    </button>
+    <button class="btn-nfc" id="btnNfcScan" type="button" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="2" y="5" width="20" height="14" rx="2"/>
+        <path d="M7 9.5a3.5 3.5 0 0 1 0 5"/><path d="M10.5 7.5a6.5 6.5 0 0 1 0 9"/>
+        <line x1="15" y1="10" x2="19" y2="10"/><line x1="15" y1="14" x2="18" y2="14"/>
+      </svg>
+      <span>Đọc Chip NFC (khi QR nhỏ/mờ)</span>
     </button>
     <input type="file" accept="image/*" capture="environment" id="file" hidden>
 
@@ -446,14 +464,23 @@
   }
 
   function keyOf(f) {
-    return f.map(x => String(x == null ? '' : x).trim().toUpperCase()).join('\u0001');
+    return f.map((x, idx) => {
+      const s = String(x == null ? '' : x).trim();
+      return (idx === 3 || idx === 6) ? formatDateVN(s).toUpperCase() : s.toUpperCase();
+    }).join('\u0001');
   }
+
+  let recordByCccd = new Map();
 
   // ---------- Lưu trữ cục bộ trên thiết bị ----------
   function rebuildKeyMap() {
     recordKeys = new Map();
+    recordByCccd = new Map();
     for (let i = 0; i < records.length; i++) {
-      recordKeys.set(keyOf(records[i].f), { rec: records[i], stt: i + 1 });
+      const entry = { rec: records[i], stt: i + 1 };
+      recordKeys.set(keyOf(records[i].f), entry);
+      const cccd = String(records[i].f[0] || '').trim();
+      if (/^\d{12}$/.test(cccd)) recordByCccd.set(cccd, entry);
     }
   }
 
@@ -471,10 +498,12 @@
       if (!Array.isArray(parsed)) { records = []; rebuildKeyMap(); return; }
       records = parsed.filter(r => r && Array.isArray(r.f) && r.f.length >= FIELD_COUNT).map(r => {
         const ts = Number(r.ts) || Date.now();
+        const src = (r.source === 'nfc' || r.source === 'mrz') ? r.source : 'qr';
         return {
           id: String(r.id || (ts + '_' + Math.random().toString(36).slice(2, 7))),
           ts: ts,
           dateKey: r.dateKey || localDateKey(ts),
+          source: src,
           f: r.f.slice(0, FIELD_COUNT).map(x => String(x == null ? '' : x).trim()),
           phone: String(r.phone == null ? '' : r.phone).trim(),
           marital: normalizeMarital(r.marital),
@@ -656,11 +685,14 @@
       const issue = formatDateVN(r.f[6]);
       const extraPreview = formatExtraPreview(r);
       const marital = normalizeMarital(r.marital);
+      const srcBadge = r.source === 'nfc'
+        ? '<span class="rec-src">NFC</span>'
+        : (r.source === 'mrz' ? '<span class="rec-src mrz">MRZ</span>' : '');
       return (
         '<li class="rec' + (isOpen ? ' open' : '') + (isFlash ? ' flash' : '') + '" data-id="' + esc(r.id) + '">' +
           '<div class="rec-head" data-act="toggle">' +
             '<div class="rec-main">' +
-              '<div class="rec-title"><span class="rec-stt">#' + stt + '</span>' + esc(name) + '</div>' +
+              '<div class="rec-title"><span class="rec-stt">#' + stt + '</span>' + esc(name) + srcBadge + '</div>' +
               '<div class="rec-sub">CCCD: <strong>' + esc(r.f[0]) + '</strong>' +
                 (dob ? ' · NS: ' + esc(dob) : '') +
                 (r.f[4] ? ' · ' + esc(r.f[4]) : '') +
@@ -733,26 +765,58 @@
     }, ms);
   }
 
-  // ---------- Xử lý nội dung mã QR ----------
+  // ---------- Xử lý dữ liệu quét (QR / Chip NFC / MRZ) ----------
   // Trả về { ok, state: 'ok'|'dup'|'err', msg }
-  function handleText(text) {
-    const f = parse(text);
-    if (!f) {
-      const m = '✘ Mã QR không đủ ' + FIELD_COUNT + ' trường.';
-      status(m + ' (' + text + ')', 'err');
+  function handleStructuredFields(rawFields, source) {
+    const src = (source === 'nfc' || source === 'mrz') ? source : 'qr';
+    if (!Array.isArray(rawFields) || rawFields.length < FIELD_COUNT) {
+      const m = '✘ Dữ liệu thẻ không đủ ' + FIELD_COUNT + ' trường.';
+      status(m, 'err');
       return { ok: false, state: 'err', msg: m };
     }
-    for (const no of DATE_FIELDS) {
-      if (!validDate(f[no - 1])) {
-        const m = '✘ Trường ' + no + ' không phải ngày hợp lệ: ' + f[no - 1] + '.';
-        status(m + ' Hãy quét lại.', 'err');
+    const f = rawFields.slice(0, FIELD_COUNT).map(x => String(x == null ? '' : x).trim());
+    if (!f[0]) {
+      const m = '✘ Không có Số Căn cước trong dữ liệu vừa đọc.';
+      status(m, 'err');
+      return { ok: false, state: 'err', msg: m };
+    }
+
+    if (src === 'qr') {
+      for (const no of DATE_FIELDS) {
+        if (!validDate(f[no - 1])) {
+          const m = '✘ Trường ' + no + ' không phải ngày hợp lệ: ' + f[no - 1] + '.';
+          status(m + ' Hãy quét lại.', 'err');
+          return { ok: false, state: 'err', msg: m };
+        }
+      }
+    } else {
+      if (f[3] && !validDate(f[3])) {
+        const m = '✘ Ngày sinh không hợp lệ: ' + f[3] + '.';
+        status(m, 'err');
         return { ok: false, state: 'err', msg: m };
+      }
+      if (f[6] && !validDate(f[6])) {
+        f[6] = '';
       }
     }
 
     const k = keyOf(f);
-    if (recordKeys.has(k)) {
-      const hit = recordKeys.get(k);
+    const hit = recordKeys.get(k) || (/^\d{12}$/.test(f[0]) ? recordByCccd.get(f[0]) : null);
+    if (hit) {
+      // Nếu bản ghi cũ chỉ lưu tạm từ MRZ (thiếu địa chỉ/ngày cấp), tự động cập nhật đầy đủ khi đọc được QR/NFC
+      if (hit.rec.source === 'mrz' && src !== 'mrz') {
+        hit.rec.f = f;
+        hit.rec.source = src;
+        persistRecords();
+        rebuildKeyMap();
+        flashId = hit.rec.id;
+        beep(1200);
+        const upMsg = '✔ Đã cập nhật đủ thông tin #' + hit.stt + ': ' + (f[2] || f[0]) + (src === 'nfc' ? ' (Chip NFC)' : '');
+        status(upMsg + '.', 'ok');
+        render();
+        clearFlashLater(hit.rec.id, 1800);
+        return { ok: true, state: 'ok', msg: upMsg };
+      }
       dupCount++;
       if (navigator.vibrate) navigator.vibrate([70, 50, 70]);
       const m = '⚠ Đã lưu trước đó (#' + hit.stt + ' · ' + (hit.rec.f[2] || hit.rec.f[0]) + ', ngày ' + formatDateKeyVN(hit.rec.dateKey) + ')';
@@ -768,6 +832,7 @@
       id: now + '_' + Math.random().toString(36).slice(2, 7),
       ts: now,
       dateKey: localDateKey(now),
+      source: src,
       f: f,
       phone: '',
       marital: '',
@@ -787,11 +852,22 @@
     }
     flashId = rec.id;
     beep(1150);
-    const shortMsg = '✔ Đã lưu #' + records.length + ': ' + (f[2] || f[0]) + ' (' + f[0] + ')';
-    status(shortMsg + '. Bấm Scan QR để quét tiếp.', 'ok');
+    const tag = src === 'nfc' ? ' [NFC]' : (src === 'mrz' ? ' [MRZ]' : '');
+    const shortMsg = '✔ Đã lưu #' + records.length + tag + ': ' + (f[2] || f[0]) + ' (' + f[0] + ')';
+    status(shortMsg + (src === 'mrz' ? ' (thiếu địa chỉ & ngày cấp do không dùng NFC).' : '. Bấm Scan QR để quét tiếp.'), 'ok');
     render();
     clearFlashLater(rec.id, 1500);
     return { ok: true, state: 'ok', msg: shortMsg };
+  }
+
+  function handleText(text) {
+    const f = parse(text);
+    if (!f) {
+      const m = '✘ Mã QR không đủ ' + FIELD_COUNT + ' trường.';
+      status(m + ' (' + text + ')', 'err');
+      return { ok: false, state: 'err', msg: m };
+    }
+    return handleStructuredFields(f, 'qr');
   }
 
   // ---------- Xuất file Excel (.xlsx) ----------
@@ -1478,6 +1554,71 @@
   const NativeApp = nativePlugin('App');
   const NativeFilesystem = nativePlugin('Filesystem');
   const NativeShare = nativePlugin('Share');
+  const NativeCCCDScanner = nativePlugin('CCCDScanner');
+
+  if (NativeCCCDScanner) {
+    $('btnNfcScan').hidden = false;
+    if (NativeCCCDScanner.addListener) {
+      NativeCCCDScanner.addListener('qrScanned', (ev) => {
+        if (!ev || !ev.text) return;
+        const r = handleText(ev.text);
+        if (NativeCCCDScanner.showScanFeedback) {
+          NativeCCCDScanner.showScanFeedback({
+            state: r.state || 'ok',
+            message: r.msg || ''
+          }).catch(() => {});
+        }
+      });
+    }
+    if (NativeCCCDScanner.getCapabilities) {
+      NativeCCCDScanner.getCapabilities().then(cap => {
+        if (cap && cap.nfcSupported === false) {
+          $('btnNfcScan').querySelector('span').textContent = 'Quét mã MRZ mặt sau (khi QR mờ/nhỏ)';
+        }
+      }).catch(() => {});
+    }
+  }
+
+  async function openNfcChipScanner() {
+    if (!NativeCCCDScanner || !NativeCCCDScanner.startNfcChipScan) {
+      status('Tính năng đọc Chip NFC chỉ hoạt động trên ứng dụng Android (APK).', 'err');
+      return;
+    }
+    try {
+      status('Đang mở trình đọc Chip NFC (quét MRZ mặt sau -> chạm thẻ)...', 'wait');
+      const res = await NativeCCCDScanner.startNfcChipScan();
+      if (res && Array.isArray(res.fields) && res.fields.length >= FIELD_COUNT) {
+        handleStructuredFields(res.fields, res.source || 'nfc');
+      } else {
+        status('');
+      }
+    } catch (e) {
+      status('✘ Không mở được trình đọc Chip NFC: ' + ((e && e.message) || e), 'err');
+    }
+  }
+
+  async function openNativeQrScanner() {
+    if (!NativeCCCDScanner || !NativeCCCDScanner.startNativeQrScan) return false;
+    try {
+      status('');
+      const res = await NativeCCCDScanner.startNativeQrScan({ continuous: continuousMode });
+      if (res && res.switchToNfc) {
+        await openNfcChipScanner();
+        return true;
+      }
+      if (res && res.text) {
+        handleText(res.text);
+      }
+      return true;
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      if (/quyền|permission|denied/i.test(m)) {
+        status('✘ Chưa cấp quyền camera. Hãy vào Cài đặt > Ứng dụng > ID EScan > Quyền và bật Camera.', 'err');
+        return true;
+      }
+      return false;
+    }
+  }
 
   if (NativeApp) {
     NativeApp.addListener('appRestoredResult', async (res) => {
@@ -1526,8 +1667,15 @@
   // ---------- Sự kiện giao diện ----------
   $('btnScan').onclick = async () => {
     if (photoBusy) return;
+    const usedNative = await openNativeQrScanner();
+    if (usedNative) return;
     const opened = await openLiveScanner();
     if (!opened) await openPhotoCapture();
+  };
+
+  $('btnNfcScan').onclick = () => {
+    if (photoBusy) return;
+    openNfcChipScanner();
   };
 
   $('btnScanClose').onclick = stopLiveScanner;
