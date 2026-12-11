@@ -290,17 +290,19 @@ public class NativeQrScannerActivity extends AppCompatActivity {
         lpZoom.bottomMargin = dp(12);
         hud.addView(zoomBar, lpZoom);
 
-        // Nút chuyển sang đọc Chip NFC khi mã QR quá mờ/trầy
-        Button btnSwitchNfc = makeChip("Mã QR mờ/nhỏ? Chuyển sang Đọc Chip NFC", 0xEE0065CA, 0x9993C5FD, Color.WHITE);
-        btnSwitchNfc.setPadding(dp(16), dp(12), dp(16), dp(12));
-        btnSwitchNfc.setOnClickListener(v -> {
-            Intent res = new Intent();
-            res.putExtra(EXTRA_SWITCH_TO_NFC, true);
-            setResult(RESULT_OK, res);
-            finish();
-        });
-        hud.addView(btnSwitchNfc, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // Nút chuyển nhanh sang Scan NFC khi thiết bị có cảm biến NFC
+        if (android.nfc.NfcAdapter.getDefaultAdapter(this) != null) {
+            Button btnSwitchNfc = makeChip("Scan NFC", 0xEE0065CA, 0x9993C5FD, Color.WHITE);
+            btnSwitchNfc.setPadding(dp(16), dp(12), dp(16), dp(12));
+            btnSwitchNfc.setOnClickListener(v -> {
+                Intent res = new Intent();
+                res.putExtra(EXTRA_SWITCH_TO_NFC, true);
+                setResult(RESULT_OK, res);
+                finish();
+            });
+            hud.addView(btnSwitchNfc, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
 
         setContentView(root);
     }

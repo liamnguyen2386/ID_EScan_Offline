@@ -264,7 +264,7 @@
         <path d="M7 9.5a3.5 3.5 0 0 1 0 5"/><path d="M10.5 7.5a6.5 6.5 0 0 1 0 9"/>
         <line x1="15" y1="10" x2="19" y2="10"/><line x1="15" y1="14" x2="18" y2="14"/>
       </svg>
-      <span>Đọc Chip NFC (khi QR nhỏ/mờ)</span>
+      <span>Scan NFC</span>
     </button>
     <input type="file" accept="image/*" capture="environment" id="file" hidden>
 
@@ -1647,7 +1647,7 @@
     if (NativeCCCDScanner.getCapabilities) {
       NativeCCCDScanner.getCapabilities().then(cap => {
         if (cap && cap.nfcSupported === false) {
-          $('btnNfcScan').querySelector('span').textContent = 'Quét mã MRZ mặt sau (khi QR mờ/nhỏ)';
+          $('btnNfcScan').hidden = true;
         }
       }).catch(() => {});
     }
@@ -1655,19 +1655,19 @@
 
   async function openNfcChipScanner() {
     if (!NativeCCCDScanner || !NativeCCCDScanner.startNfcChipScan) {
-      status('Tính năng đọc Chip NFC chỉ hoạt động trên ứng dụng Android (APK).', 'err');
+      status('Tính năng Scan NFC chỉ hoạt động trên ứng dụng Android (APK).', 'err');
       return;
     }
     try {
-      status('Đang mở trình đọc Chip NFC (quét MRZ mặt sau -> chạm thẻ)...', 'wait');
+      status('Đang mở Scan NFC...', 'wait');
       const res = await NativeCCCDScanner.startNfcChipScan();
       if (res && Array.isArray(res.fields) && res.fields.length >= FIELD_COUNT) {
-        handleStructuredFields(res.fields, res.source || 'nfc');
+        handleStructuredFields(res.fields, 'nfc');
       } else {
         status('');
       }
     } catch (e) {
-      status('✘ Không mở được trình đọc Chip NFC: ' + ((e && e.message) || e), 'err');
+      status('✘ Không mở được Scan NFC: ' + ((e && e.message) || e), 'err');
     }
   }
 

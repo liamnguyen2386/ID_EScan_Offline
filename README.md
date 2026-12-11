@@ -10,7 +10,7 @@
 
 ## Sử dụng trên Android (APK)
 - **Quét mã QR gốc Android (CameraX + Google ML Kit Barcode + Auto-Zoom)**: tự động phát hiện và phóng to khi mã QR nhỏ/xa, hỗ trợ đèn flash, chạm lấy nét và quét liên tục nhiều thẻ.
-- **Đọc Chip NFC thẻ CCCD (MRZ → Chip NFC ISO-DEP, 100% ngoại tuyến)**: quét nhanh 3 dòng MRZ mặt sau → áp sát thẻ vào mặt lưng điện thoại ~1 giây để đọc **EF_DG13 + EF_DG1** lấy đầy đủ tiếng Việt có dấu (hỗ trợ lưu tạm từ MRZ nếu máy không có NFC).
+- **Scan NFC (Đọc Chip NFC thẻ CCCD 100% ngoại tuyến)**: nhập nhanh **6 số cuối Số Căn cước (mã CAN)** in mặt trước thẻ → áp sát thẻ vào mặt lưng điện thoại ~1 giây để đọc trực tiếp **EF_DG13 + EF_DG1** qua giao thức PACE (kèm tùy chọn khóa BAC dự phòng), trích xuất đầy đủ tiếng Việt có dấu.
 
 ## Lưu trữ & Xuất Excel (chung cho Android & iPhone)
 - **Lưu trữ cục bộ & nhập bổ sung**: tự động chống trùng lặp, lọc theo ngày, tìm kiếm tiếng Việt không dấu, chạm vào bản ghi để nhập bổ sung **Số điện thoại**, **Tình trạng hôn nhân** (`Độc thân` / `Đã kết hôn`), **Nhà thầu**, **Ghi chú**.
