@@ -1,5 +1,5 @@
 // ID EScan — Bộ xuất file Excel (.xlsx) thuần JavaScript, hoạt động hoàn toàn ngoại tuyến.
-// Tạo file OpenXML (.xlsx) chuẩn ECMA-376, giữ nguyên số 0 ở đầu cho CCCD/CMND và định dạng ngày dd/MM/yyyy.
+// Tạo file OpenXML (.xlsx) chuẩn ECMA-376, giữ nguyên số 0 ở đầu cho CCCD/CMND/Số điện thoại và định dạng ngày dd/MM/yyyy.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -9,19 +9,23 @@
 
   const HEADERS = [
     'STT',
-    'Thời gian quét',
-    'Số CCCD',
-    'Số CMND cũ',
+    'Số Căn cước',
     'Họ và tên',
     'Ngày sinh',
     'Giới tính',
     'Địa chỉ thường trú',
-    'Ngày cấp'
+    'Ngày cấp',
+    'Số điện thoại',
+    'Tình trạng hôn nhân',
+    'Số CMND',
+    'Nhà thầu',
+    'Ghi chú',
+    'Thời gian quét'
   ];
 
-  const COL_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
-  const MIN_WIDTHS = [7, 21, 16, 15, 24, 14, 11, 42, 14];
-  const MAX_WIDTHS = [10, 24, 20, 18, 36, 16, 13, 62, 16];
+  const COL_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'];
+  const MIN_WIDTHS  = [ 7,  16,  24,  14,  11,  42,  14,  16,  20,  15,  22,  28,  21];
+  const MAX_WIDTHS  = [10,  20,  36,  16,  13,  62,  16,  20,  22,  18,  38,  52,  24];
 
   function pad2(n) {
     return n < 10 ? '0' + n : String(n);
@@ -98,11 +102,11 @@
         '<xf numFmtId="49" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">' +
           '<alignment horizontal="center" vertical="center" wrapText="1"/>' +
         '</xf>' +
-        // 2: Văn bản căn trái, định dạng Text (@) để giữ số 0 ở đầu cho CCCD/CMND
+        // 2: Văn bản căn trái, định dạng Text (@) để giữ số 0 ở đầu (CCCD, SĐT, CMND, Họ tên, Nhà thầu)
         '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1">' +
           '<alignment horizontal="left" vertical="center"/>' +
         '</xf>' +
-        // 3: Văn bản căn giữa, định dạng Text (@) cho Thời gian, Ngày sinh, Giới tính, Ngày cấp
+        // 3: Văn bản căn giữa, định dạng Text (@) cho Ngày sinh, Giới tính, Ngày cấp, Hôn nhân, Thời gian quét
         '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1">' +
           '<alignment horizontal="center" vertical="center"/>' +
         '</xf>' +
@@ -110,7 +114,7 @@
         '<xf numFmtId="1" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1">' +
           '<alignment horizontal="center" vertical="center"/>' +
         '</xf>' +
-        // 5: Văn bản căn trái có xuống dòng cho Địa chỉ thường trú
+        // 5: Văn bản căn trái có xuống dòng cho Địa chỉ thường trú và Ghi chú
         '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1">' +
           '<alignment horizontal="left" vertical="center" wrapText="1"/>' +
         '</xf>' +
@@ -132,21 +136,25 @@
     }
     rowsXml.push('<row r="1" ht="26" customHeight="1">' + headerCells + '</row>');
 
-    // Các dòng dữ liệu
+    // Các dòng dữ liệu theo thứ tự A -> M
     for (let i = 0; i < records.length; i++) {
       const rec = records[i];
       const f = Array.isArray(rec.f) ? rec.f : [];
       const rowNum = i + 2;
       const vals = [
-        i + 1,
-        formatDateTimeVN(rec.ts),
-        String(f[0] || '').trim(),
-        String(f[1] || '').trim(),
-        String(f[2] || '').trim(),
-        formatDateVN(f[3]),
-        String(f[4] || '').trim(),
-        String(f[5] || '').trim(),
-        formatDateVN(f[6])
+        i + 1,                                 // A: STT
+        String(f[0] || '').trim(),             // B: Số Căn cước
+        String(f[2] || '').trim(),             // C: Họ và tên
+        formatDateVN(f[3]),                    // D: Ngày sinh
+        String(f[4] || '').trim(),             // E: Giới tính
+        String(f[5] || '').trim(),             // F: Địa chỉ thường trú
+        formatDateVN(f[6]),                    // G: Ngày cấp
+        String(rec.phone || '').trim(),        // H: Số điện thoại (giữ số 0 ở đầu)
+        String(rec.marital || '').trim(),      // I: Tình trạng hôn nhân
+        String(f[1] || '').trim(),             // J: Số CMND
+        String(rec.contractor || '').trim(),   // K: Nhà thầu
+        String(rec.note || '').trim(),         // L: Ghi chú
+        formatDateTimeVN(rec.ts)               // M: Thời gian quét
       ];
 
       for (let c = 0; c < vals.length; c++) {
@@ -156,20 +164,24 @@
 
       const cells =
         numCell('A' + rowNum, vals[0], 4) +
-        textCell('B' + rowNum, vals[1], 3) +
+        textCell('B' + rowNum, vals[1], 2) +
         textCell('C' + rowNum, vals[2], 2) +
-        textCell('D' + rowNum, vals[3], 2) +
-        textCell('E' + rowNum, vals[4], 2) +
-        textCell('F' + rowNum, vals[5], 3) +
+        textCell('D' + rowNum, vals[3], 3) +
+        textCell('E' + rowNum, vals[4], 3) +
+        textCell('F' + rowNum, vals[5], 5) +
         textCell('G' + rowNum, vals[6], 3) +
-        textCell('H' + rowNum, vals[7], 5) +
-        textCell('I' + rowNum, vals[8], 3);
+        textCell('H' + rowNum, vals[7], 2) +
+        textCell('I' + rowNum, vals[8], 3) +
+        textCell('J' + rowNum, vals[9], 2) +
+        textCell('K' + rowNum, vals[10], 2) +
+        textCell('L' + rowNum, vals[11], 5) +
+        textCell('M' + rowNum, vals[12], 3);
 
       rowsXml.push('<row r="' + rowNum + '" ht="21" customHeight="1">' + cells + '</row>');
     }
 
     const lastRow = Math.max(1, records.length + 1);
-    const dimRef = 'A1:I' + lastRow;
+    const dimRef = 'A1:M' + lastRow;
     const colsXml = widths.map((w, idx) =>
       '<col min="' + (idx + 1) + '" max="' + (idx + 1) + '" width="' + w + '" customWidth="1"/>'
     ).join('');
@@ -258,9 +270,9 @@
       const lh = new Uint8Array(30 + nameBytes.length);
       const lv = new DataView(lh.buffer);
       lv.setUint32(0, 0x04034B50, true);
-      lv.setUint16(4, 20, true);          // version needed
-      lv.setUint16(6, 0x0800, true);      // UTF-8 filename flag
-      lv.setUint16(8, 0, true);           // STORE
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true);
       lv.setUint16(10, dosTime, true);
       lv.setUint16(12, dosDate, true);
       lv.setUint32(14, crc, true);
@@ -275,10 +287,10 @@
       const ch = new Uint8Array(46 + nameBytes.length);
       const cv = new DataView(ch.buffer);
       cv.setUint32(0, 0x02014B50, true);
-      cv.setUint16(4, 20, true);          // version made by
-      cv.setUint16(6, 20, true);          // version needed
-      cv.setUint16(8, 0x0800, true);      // UTF-8 filename flag
-      cv.setUint16(10, 0, true);          // STORE
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
       cv.setUint16(12, dosTime, true);
       cv.setUint16(14, dosDate, true);
       cv.setUint32(16, crc, true);

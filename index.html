@@ -27,7 +27,7 @@
     padding: max(14px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
     display: flex; flex-direction: column; }
   [hidden] { display: none !important; }
-  button, input, select { font-family: inherit; }
+  button, input, select, textarea { font-family: inherit; }
   :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 
   #splash { position: fixed; inset: 0; z-index: 1000; background: #ffffff; display: flex;
@@ -110,6 +110,30 @@
   .detail-grid { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; }
   .detail-grid dt { color: var(--muted); font-weight: 600; white-space: nowrap; }
   .detail-grid dd { margin: 0; word-break: break-word; }
+
+  .rec-extra-preview { font-size: 12.5px; color: var(--brand-dark); margin-top: 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .extra-form { margin-top: 11px; padding-top: 10px; border-top: 1px dashed var(--line);
+    display: flex; flex-direction: column; gap: 9px; }
+  .extra-title { font-size: 12.5px; font-weight: 700; color: var(--brand-dark);
+    text-transform: uppercase; letter-spacing: .3px; }
+  .extra-row { display: grid; grid-template-columns: 1fr; gap: 9px; }
+  @media (min-width: 390px) {
+    .extra-row { grid-template-columns: 1fr 1fr; }
+  }
+  .extra-field { display: flex; flex-direction: column; gap: 4px; }
+  .extra-field span { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .extra-field input, .extra-field select, .extra-field textarea {
+    width: 100%; padding: 9px 10px; font-size: 14px; border: 1px solid var(--line);
+    border-radius: 8px; background: #f9fbfd; color: var(--ink); }
+  .extra-field input:focus, .extra-field select:focus, .extra-field textarea:focus {
+    background: #fff; border-color: var(--brand); }
+  .extra-field textarea { resize: vertical; min-height: 54px; line-height: 1.4; }
+  .extra-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+  .btn-save-extra { padding: 8px 14px; font-size: 13.5px; font-weight: 700; border: 0;
+    border-radius: 8px; background: var(--brand); color: #fff; cursor: pointer; }
+  .btn-save-extra:active { background: var(--brand-dark); }
+  .extra-saved { font-size: 12.5px; font-weight: 600; color: var(--ok); }
 
   .empty { text-align: center; padding: 28px 16px; color: var(--muted); font-size: 14.5px;
     background: #fff; border-radius: 12px; border: 1px dashed var(--line); line-height: 1.5; }
@@ -233,7 +257,7 @@
     <div class="toolbar">
       <select id="dateFilter" aria-label="Lọc theo ngày quét"></select>
       <div class="search-wrap">
-        <input type="search" id="searchInput" placeholder="Tìm CCCD, họ tên, địa chỉ..." autocomplete="off">
+        <input type="search" id="searchInput" placeholder="Tìm CCCD, họ tên, SĐT, nhà thầu..." autocomplete="off">
         <button type="button" id="btnClearSearch" aria-label="Xóa từ khóa">×</button>
       </div>
     </div>
@@ -280,7 +304,7 @@
 <div class="modal-bg" id="exportModal" hidden role="dialog" aria-modal="true" aria-labelledby="exportTitle">
   <div class="modal">
     <h2 id="exportTitle">Xuất file Excel (.xlsx)</h2>
-    <p>Số CCCD/CMND được định dạng văn bản để giữ số 0 ở đầu; Ngày sinh và Ngày cấp định dạng dd/MM/yyyy.</p>
+    <p>Số Căn cước, CMND và Số điện thoại được định dạng văn bản để giữ số 0 ở đầu; Ngày sinh và Ngày cấp định dạng dd/MM/yyyy.</p>
     <div class="modal-btns" id="exportChoices"></div>
   </div>
 </div>
@@ -433,6 +457,12 @@
     }
   }
 
+  const MARITAL_OPTIONS = ['Độc thân', 'Đã kết hôn'];
+  function normalizeMarital(v) {
+    const s = String(v == null ? '' : v).trim();
+    return MARITAL_OPTIONS.indexOf(s) !== -1 ? s : '';
+  }
+
   function loadRecords() {
     try {
       const raw = localStorage.getItem(LS_RECORDS);
@@ -445,7 +475,11 @@
           id: String(r.id || (ts + '_' + Math.random().toString(36).slice(2, 7))),
           ts: ts,
           dateKey: r.dateKey || localDateKey(ts),
-          f: r.f.slice(0, FIELD_COUNT).map(x => String(x == null ? '' : x).trim())
+          f: r.f.slice(0, FIELD_COUNT).map(x => String(x == null ? '' : x).trim()),
+          phone: String(r.phone == null ? '' : r.phone).trim(),
+          marital: normalizeMarital(r.marital),
+          contractor: String(r.contractor == null ? '' : r.contractor).trim(),
+          note: String(r.note == null ? '' : r.note).trim()
         };
       });
       records.sort((a, b) => a.ts - b.ts);
@@ -525,12 +559,26 @@
     if (q) {
       list = list.filter(r => {
         const hay = normSearch([
-          r.f[0], r.f[1], r.f[2], formatDateVN(r.f[3]), r.f[4], r.f[5], formatDateVN(r.f[6])
+          r.f[0], r.f[1], r.f[2], formatDateVN(r.f[3]), r.f[4], r.f[5], formatDateVN(r.f[6]),
+          r.phone, r.marital, r.contractor, r.note
         ].join(' '));
         return hay.indexOf(q) !== -1;
       });
     }
     return list;
+  }
+
+  function formatExtraPreview(r) {
+    const parts = [];
+    const phone = String(r.phone || '').trim();
+    const marital = String(r.marital || '').trim();
+    const contractor = String(r.contractor || '').trim();
+    const note = String(r.note || '').trim();
+    if (phone) parts.push('SĐT: ' + phone);
+    if (marital) parts.push(marital);
+    if (contractor) parts.push('Nhà thầu: ' + contractor);
+    if (note) parts.push('Ghi chú: ' + note);
+    return parts.join(' · ');
   }
 
   function syncDateFilterOptions() {
@@ -576,7 +624,7 @@
     } else if (filtered.length !== records.length) {
       $('listMeta').textContent = 'Đang hiển thị ' + filtered.length + ' / ' + records.length + ' bản ghi';
     } else {
-      $('listMeta').textContent = 'Danh sách đã lưu (' + records.length + ' bản ghi · chạm để xem chi tiết)';
+      $('listMeta').textContent = 'Danh sách đã lưu (' + records.length + ' bản ghi · chạm để xem & nhập bổ sung)';
     }
 
     if (records.length === 0) {
@@ -606,6 +654,8 @@
       const name = r.f[2] || r.f[0] || '(Không rõ tên)';
       const dob = formatDateVN(r.f[3]);
       const issue = formatDateVN(r.f[6]);
+      const extraPreview = formatExtraPreview(r);
+      const marital = normalizeMarital(r.marital);
       return (
         '<li class="rec' + (isOpen ? ' open' : '') + (isFlash ? ' flash' : '') + '" data-id="' + esc(r.id) + '">' +
           '<div class="rec-head" data-act="toggle">' +
@@ -615,6 +665,9 @@
                 (dob ? ' · NS: ' + esc(dob) : '') +
                 (r.f[4] ? ' · ' + esc(r.f[4]) : '') +
               '</div>' +
+              '<div class="rec-extra-preview" data-role="extra-preview"' + (extraPreview ? '' : ' hidden') + '>' +
+                esc(extraPreview) +
+              '</div>' +
             '</div>' +
             '<div class="rec-side">' +
               '<span class="rec-time">' + esc(formatTimeShort(r.ts, r.dateKey)) + '</span>' +
@@ -623,15 +676,40 @@
           '</div>' +
           '<div class="rec-detail">' +
             '<dl class="detail-grid">' +
-              '<dt>Số CCCD:</dt><dd>' + esc(r.f[0] || '—') + '</dd>' +
-              '<dt>CMND cũ:</dt><dd>' + esc(r.f[1] || '—') + '</dd>' +
+              '<dt>Số Căn cước:</dt><dd>' + esc(r.f[0] || '—') + '</dd>' +
               '<dt>Họ và tên:</dt><dd>' + esc(r.f[2] || '—') + '</dd>' +
               '<dt>Ngày sinh:</dt><dd>' + esc(dob || '—') + '</dd>' +
               '<dt>Giới tính:</dt><dd>' + esc(r.f[4] || '—') + '</dd>' +
               '<dt>Thường trú:</dt><dd>' + esc(r.f[5] || '—') + '</dd>' +
               '<dt>Ngày cấp:</dt><dd>' + esc(issue || '—') + '</dd>' +
+              '<dt>Số CMND:</dt><dd>' + esc(r.f[1] || '—') + '</dd>' +
               '<dt>Quét lúc:</dt><dd>' + esc(formatDateTimeVN(r.ts)) + '</dd>' +
             '</dl>' +
+            '<div class="extra-form">' +
+              '<div class="extra-title">Thông tin bổ sung</div>' +
+              '<div class="extra-row">' +
+                '<label class="extra-field"><span>Số điện thoại</span>' +
+                  '<input type="tel" inputmode="tel" autocomplete="off" placeholder="VD: 0912345678" data-field="phone" value="' + esc(r.phone || '') + '">' +
+                '</label>' +
+                '<label class="extra-field"><span>Tình trạng hôn nhân</span>' +
+                  '<select data-field="marital">' +
+                    '<option value=""' + (!marital ? ' selected' : '') + '>— Chọn —</option>' +
+                    '<option value="Độc thân"' + (marital === 'Độc thân' ? ' selected' : '') + '>Độc thân</option>' +
+                    '<option value="Đã kết hôn"' + (marital === 'Đã kết hôn' ? ' selected' : '') + '>Đã kết hôn</option>' +
+                  '</select>' +
+                '</label>' +
+              '</div>' +
+              '<label class="extra-field"><span>Nhà thầu</span>' +
+                '<input type="text" autocomplete="off" placeholder="Nhập tên nhà thầu..." data-field="contractor" value="' + esc(r.contractor || '') + '">' +
+              '</label>' +
+              '<label class="extra-field"><span>Ghi chú</span>' +
+                '<textarea rows="2" placeholder="Nhập ghi chú..." data-field="note">' + esc(r.note || '') + '</textarea>' +
+              '</label>' +
+              '<div class="extra-actions">' +
+                '<button type="button" class="btn-save-extra" data-act="save-extra">Lưu thông tin</button>' +
+                '<span class="extra-saved" data-role="extra-saved"></span>' +
+              '</div>' +
+            '</div>' +
           '</div>' +
         '</li>'
       );
@@ -644,6 +722,15 @@
     } else {
       $('btnMore').hidden = true;
     }
+  }
+
+  function clearFlashLater(targetId, ms) {
+    setTimeout(() => {
+      if (flashId !== targetId) return;
+      flashId = null;
+      const items = $('list').querySelectorAll('li.rec.flash');
+      items.forEach(el => el.classList.remove('flash'));
+    }, ms);
   }
 
   // ---------- Xử lý nội dung mã QR ----------
@@ -672,7 +759,7 @@
       status(m + ', không lưu trùng.', 'dupc');
       flashId = hit.rec.id;
       render();
-      setTimeout(() => { if (flashId === hit.rec.id) { flashId = null; render(); } }, 1800);
+      clearFlashLater(hit.rec.id, 1800);
       return { ok: false, state: 'dup', msg: m };
     }
 
@@ -681,7 +768,11 @@
       id: now + '_' + Math.random().toString(36).slice(2, 7),
       ts: now,
       dateKey: localDateKey(now),
-      f: f
+      f: f,
+      phone: '',
+      marital: '',
+      contractor: '',
+      note: ''
     };
 
     records.push(rec);
@@ -699,7 +790,7 @@
     const shortMsg = '✔ Đã lưu #' + records.length + ': ' + (f[2] || f[0]) + ' (' + f[0] + ')';
     status(shortMsg + '. Bấm Scan QR để quét tiếp.', 'ok');
     render();
-    setTimeout(() => { if (flashId === rec.id) { flashId = null; render(); } }, 1500);
+    clearFlashLater(rec.id, 1500);
     return { ok: true, state: 'ok', msg: shortMsg };
   }
 
@@ -1529,11 +1620,74 @@
     render();
   };
 
+  const EXTRA_FIELDS = ['phone', 'marital', 'contractor', 'note'];
+
+  function updateExtraPreview(li, rec) {
+    if (!li || !rec) return;
+    const el = li.querySelector('[data-role="extra-preview"]');
+    if (!el) return;
+    const text = formatExtraPreview(rec);
+    el.textContent = text;
+    el.hidden = !text;
+  }
+
+  function showExtraSaved(li, msg) {
+    if (!li) return;
+    const el = li.querySelector('[data-role="extra-saved"]');
+    if (!el) return;
+    el.textContent = msg;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.textContent = ''; }, 2200);
+  }
+
+  function saveExtraField(el, trimVal) {
+    if (!el || !el.dataset) return;
+    const field = el.dataset.field;
+    if (EXTRA_FIELDS.indexOf(field) === -1) return;
+    const li = el.closest('li[data-id]');
+    if (!li) return;
+    const rec = records.find(r => r.id === li.dataset.id);
+    if (!rec) return;
+    if (field === 'marital') {
+      rec.marital = normalizeMarital(el.value);
+    } else {
+      const v = String(el.value == null ? '' : el.value);
+      rec[field] = trimVal ? v.trim() : v;
+      if (trimVal && el.value !== rec[field]) el.value = rec[field];
+    }
+    if (persistRecords()) {
+      updateExtraPreview(li, rec);
+      showExtraSaved(li, '✔ Đã tự động lưu');
+    }
+  }
+
   $('list').addEventListener('click', e => {
     const delBtn = e.target.closest('button[data-act="del"]');
     if (delBtn) {
       e.stopPropagation();
       confirmDeleteOne(delBtn.dataset.id);
+      return;
+    }
+    const saveBtn = e.target.closest('button[data-act="save-extra"]');
+    if (saveBtn) {
+      e.stopPropagation();
+      const li = saveBtn.closest('li[data-id]');
+      if (!li) return;
+      const rec = records.find(r => r.id === li.dataset.id);
+      if (!rec) return;
+      li.querySelectorAll('[data-field]').forEach(el => {
+        const f = el.dataset.field;
+        if (f === 'marital') {
+          rec.marital = normalizeMarital(el.value);
+        } else if (EXTRA_FIELDS.indexOf(f) !== -1) {
+          rec[f] = String(el.value == null ? '' : el.value).trim();
+          el.value = rec[f];
+        }
+      });
+      if (persistRecords()) {
+        updateExtraPreview(li, rec);
+        showExtraSaved(li, '✔ Đã lưu thông tin');
+      }
       return;
     }
     const head = e.target.closest('[data-act="toggle"]');
@@ -1544,6 +1698,16 @@
       if (openIds.has(id)) openIds.delete(id); else openIds.add(id);
       li.classList.toggle('open');
     }
+  });
+
+  $('list').addEventListener('input', e => {
+    const fieldEl = e.target.closest('[data-field]');
+    if (fieldEl) saveExtraField(fieldEl, false);
+  });
+
+  $('list').addEventListener('change', e => {
+    const fieldEl = e.target.closest('[data-field]');
+    if (fieldEl) saveExtraField(fieldEl, true);
   });
 
   ['exportModal', 'deleteModal'].forEach(mid => {
