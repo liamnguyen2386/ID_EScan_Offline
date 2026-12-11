@@ -1914,7 +1914,14 @@
       });
       if (persistRecords()) {
         updateExtraPreview(li, rec);
-        showExtraSaved(li, '✔ Đã lưu thông tin');
+        if (document.activeElement && li.contains(document.activeElement)) {
+          try { document.activeElement.blur(); } catch (err) {}
+        }
+        openIds.delete(rec.id);
+        li.classList.remove('open');
+        li.classList.add('flash');
+        setTimeout(() => li.classList.remove('flash'), 1100);
+        status('✔ Đã lưu thông tin bổ sung cho ' + (rec.f[2] || rec.f[0]) + '.', 'ok');
       }
       return;
     }
