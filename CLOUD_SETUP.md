@@ -36,6 +36,11 @@
 
 ## 2. Cấu hình Microsoft (OneDrive `AppRoot` + Graph Mail OTP)
 
+> **Lưu ý nếu dùng tài khoản Microsoft cá nhân (`@outlook.com` / `@hotmail.com`) bị lỗi `Selected user account does not exist in tenant 'Microsoft Services'`:**
+> Tài khoản cá nhân chưa từng đăng ký Azure sẽ không có thư mục Entra ID riêng để mở `portal.azure.com`. Để tạo Client ID:
+> - **Cách A**: Mở trình duyệt ẩn danh (Incognito/InPrivate) → vào [https://azure.microsoft.com/en-us/free/](https://azure.microsoft.com/en-us/free/) → bấm **Try Azure for free** để tạo tenant Entra ID riêng miễn phí cho chính tài khoản cá nhân đó (Azure yêu cầu xác minh SĐT/thẻ để chống spam, không tính phí khi chỉ dùng App Registration), sau đó mở lại `https://portal.azure.com`.
+> - **Cách B**: Nếu có tài khoản tổ chức/trường học có quyền tạo App trên [https://entra.microsoft.com](https://entra.microsoft.com), tạo 1 App duy nhất chọn **"Accounts in any organizational directory and personal Microsoft accounts"** → sau đó mọi tài khoản Microsoft cá nhân đều đăng nhập vào ID Scan được.
+
 1. Mở [Microsoft Entra admin center / Azure Portal → App registrations](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade) → bấm **New registration**.
 2. Điền tên: `ID Scan`.
 3. **Supported account types**: chọn **Accounts in any organizational directory and personal Microsoft accounts** (hỗ trợ cả tài khoản công ty Microsoft 365 lẫn Outlook/Hotmail cá nhân).

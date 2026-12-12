@@ -111,10 +111,12 @@
       webAppUrl: 'https://liamnguyen2386.github.io/ID_EScan_Offline/',
       mobileCallbackBridge: 'https://liamnguyen2386.github.io/ID_EScan_Offline/oauth-callback.html',
       mobileCustomScheme: 'com.coolermaster.idescan://oauth'
-    }, defaultConfig || {}, saved);
+    }, defaultConfig || {});
 
-    base.googleClientId = String(base.googleClientId || '').trim();
-    base.microsoftClientId = String(base.microsoftClientId || '').trim();
+    const savedGoogle = String((saved && saved.googleClientId) || '').trim();
+    const savedMicrosoft = String((saved && saved.microsoftClientId) || '').trim();
+    base.googleClientId = savedGoogle || String(base.googleClientId || '').trim();
+    base.microsoftClientId = savedMicrosoft || String(base.microsoftClientId || '').trim();
     base.webRedirectUri = getWebRedirectUri();
     base.activeRedirectUri = isNativeCapacitor() ? base.mobileCallbackBridge : base.webRedirectUri;
     return base;
