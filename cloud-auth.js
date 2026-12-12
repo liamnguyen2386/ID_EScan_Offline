@@ -1,5 +1,5 @@
-// ID Scan — Đăng nhập Google / Microsoft + Xác minh OTP qua Email + Sao lưu E2EE
-// lên Google Drive (appDataFolder) hoặc OneDrive (AppRoot).
+// ID Scan — Đăng nhập Google + Xác minh OTP qua Gmail + Sao lưu mã hóa AES-256-GCM
+// lên thư mục ẩn riêng của ứng dụng trên Google Drive (appDataFolder).
 (function (root, factory) {
   const api = factory(
     root.IDCrypto || (typeof require === 'function' ? require('./crypto-backup.js') : null),
@@ -10,7 +10,6 @@
 })(typeof self !== 'undefined' ? self : this, function (IDCrypto, defaultConfig) {
   'use strict';
 
-  const LS_CFG = 'idscan_cloud_cfg_v1';
   const LS_SESSION = 'idscan_cloud_session_v1';
   const LS_PENDING = 'idscan_oauth_pending_v1';
 
@@ -23,16 +22,6 @@
     'profile',
     'https://www.googleapis.com/auth/drive.appdata',
     'https://www.googleapis.com/auth/gmail.send'
-  ].join(' ');
-
-  const MICROSOFT_SCOPES = [
-    'openid',
-    'profile',
-    'email',
-    'offline_access',
-    'User.Read',
-    'Files.ReadWrite.AppFolder',
-    'Mail.Send'
   ].join(' ');
 
   const OTP_TTL_MS = 5 * 60 * 1000;
@@ -99,37 +88,17 @@
   }
 
   function getConfig() {
-    let saved = {};
-    try {
-      const raw = storageGet(LS_CFG);
-      if (raw) saved = JSON.parse(raw) || {};
-    } catch (e) {}
-
     const base = Object.assign({
       googleClientId: '',
-      microsoftClientId: '',
       webAppUrl: 'https://liamnguyen2386.github.io/ID_EScan_Offline/',
       mobileCallbackBridge: 'https://liamnguyen2386.github.io/ID_EScan_Offline/oauth-callback.html',
       mobileCustomScheme: 'com.coolermaster.idescan://oauth'
     }, defaultConfig || {});
 
-    const savedGoogle = String((saved && saved.googleClientId) || '').trim();
-    const savedMicrosoft = String((saved && saved.microsoftClientId) || '').trim();
-    base.googleClientId = savedGoogle || String(base.googleClientId || '').trim();
-    base.microsoftClientId = savedMicrosoft || String(base.microsoftClientId || '').trim();
+    base.googleClientId = String(base.googleClientId || '').trim();
     base.webRedirectUri = getWebRedirectUri();
     base.activeRedirectUri = isNativeCapacitor() ? base.mobileCallbackBridge : base.webRedirectUri;
     return base;
-  }
-
-  function saveConfig(partial) {
-    const cur = getConfig();
-    const next = {
-      googleClientId: String(partial && partial.googleClientId != null ? partial.googleClientId : cur.googleClientId).trim(),
-      microsoftClientId: String(partial && partial.microsoftClientId != null ? partial.microsoftClientId : cur.microsoftClientId).trim()
-    };
-    storageSet(LS_CFG, JSON.stringify(next));
-    return getConfig();
   }
 
   function loadSession() {
@@ -137,7 +106,7 @@
       const raw = storageGet(LS_SESSION);
       if (!raw) return null;
       const s = JSON.parse(raw);
-      if (!s || !s.provider || !s.email) return null;
+      if (!s || s.provider !== 'google' || !s.email) return null;
       if (!runtimePinMaterial && s.rememberedPinMaterial) {
         runtimePinMaterial = String(s.rememberedPinMaterial);
       }
@@ -183,81 +152,47 @@
     storageRemove(LS_PENDING);
   }
 
-  function getProviderLabel(provider) {
-    return provider === 'microsoft' ? 'Microsoft' : 'Google';
+  function getProviderLabel() {
+    return 'Google';
   }
 
-  function getStorageLabel(provider) {
-    return provider === 'microsoft' ? 'OneDrive (AppRoot)' : 'Google Drive (appDataFolder)';
+  function getStorageLabel() {
+    return 'Google Drive';
   }
 
-  // ---------- Khởi tạo luồng OAuth (Google & Microsoft) ----------
-  async function buildAuthUrl(provider, opts) {
+  // ---------- Khởi tạo luồng OAuth Google ----------
+  async function buildAuthUrl(opts) {
     const cfg = getConfig();
-    const p = String(provider || '').toLowerCase();
+    if (!cfg.googleClientId) {
+      throw new Error('Ứng dụng chưa được cấu hình Google Client ID.');
+    }
     const state = IDCrypto.generateRandomToken(24);
     const redirectUri = cfg.activeRedirectUri;
     const prompt = (opts && opts.prompt) || 'select_account';
     const loginHint = (opts && opts.loginHint) || '';
 
-    if (p === 'google') {
-      if (!cfg.googleClientId) {
-        throw new Error('Chưa cấu hình Google Client ID. Hãy mở mục "Cấu hình Client ID" để dán Google Client ID.');
-      }
-      storageSet(LS_PENDING, JSON.stringify({
-        provider: 'google',
-        state: state,
-        redirectUri: redirectUri,
-        createdAt: Date.now(),
-        reauth: Boolean(opts && opts.reauth)
-      }));
-      const params = new URLSearchParams({
-        client_id: cfg.googleClientId,
-        redirect_uri: redirectUri,
-        response_type: 'token',
-        scope: GOOGLE_SCOPES,
-        state: state,
-        include_granted_scopes: 'true',
-        prompt: prompt
-      });
-      if (loginHint) params.set('login_hint', loginHint);
-      return 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString();
-    }
-
-    if (p === 'microsoft') {
-      if (!cfg.microsoftClientId) {
-        throw new Error('Chưa cấu hình Microsoft Client ID. Hãy mở mục "Cấu hình Client ID" để dán Microsoft Client ID.');
-      }
-      const codeVerifier = IDCrypto.generateRandomToken(48);
-      const codeChallenge = await IDCrypto.sha256Base64Url(codeVerifier);
-      storageSet(LS_PENDING, JSON.stringify({
-        provider: 'microsoft',
-        state: state,
-        codeVerifier: codeVerifier,
-        redirectUri: redirectUri,
-        createdAt: Date.now(),
-        reauth: Boolean(opts && opts.reauth)
-      }));
-      const params = new URLSearchParams({
-        client_id: cfg.microsoftClientId,
-        redirect_uri: redirectUri,
-        response_type: 'code',
-        response_mode: 'query',
-        scope: MICROSOFT_SCOPES,
-        state: state,
-        code_challenge: codeChallenge,
-        code_challenge_method: 'S256',
-        prompt: prompt
-      });
-      if (loginHint) params.set('login_hint', loginHint);
-      return 'https://login.microsoftonline.com/common/oauth2/v2/authorize?' + params.toString();
-    }
-
-    throw new Error('Nhà cung cấp đăng nhập không hợp lệ: ' + provider);
+    storageSet(LS_PENDING, JSON.stringify({
+      provider: 'google',
+      state: state,
+      redirectUri: redirectUri,
+      createdAt: Date.now(),
+      reauth: Boolean(opts && opts.reauth)
+    }));
+    const params = new URLSearchParams({
+      client_id: cfg.googleClientId,
+      redirect_uri: redirectUri,
+      response_type: 'token',
+      scope: GOOGLE_SCOPES,
+      state: state,
+      include_granted_scopes: 'true',
+      prompt: prompt
+    });
+    if (loginHint) params.set('login_hint', loginHint);
+    return 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString();
   }
 
-  async function startLogin(provider, opts) {
-    const authUrl = await buildAuthUrl(provider, opts);
+  async function startLogin(opts) {
+    const authUrl = await buildAuthUrl(opts);
     if (isNativeCapacitor()) {
       const Browser = getCapacitorPlugin('Browser');
       if (Browser && Browser.open) {
@@ -285,127 +220,45 @@
 
     const qp = new URLSearchParams(queryStr);
     const hp = new URLSearchParams(hashStr);
-    const code = qp.get('code') || hp.get('code') || '';
     const accessToken = hp.get('access_token') || qp.get('access_token') || '';
     const expiresIn = Number(hp.get('expires_in') || qp.get('expires_in') || 3600);
     const state = qp.get('state') || hp.get('state') || '';
     const error = qp.get('error') || hp.get('error') || '';
     const errorDesc = qp.get('error_description') || hp.get('error_description') || '';
 
-    if (!code && !accessToken && !error) return null;
-    return { code, accessToken, expiresIn, state, error, errorDesc };
-  }
-
-  async function exchangeMicrosoftCode(code, codeVerifier, redirectUri) {
-    const cfg = getConfig();
-    const body = new URLSearchParams({
-      client_id: cfg.microsoftClientId,
-      grant_type: 'authorization_code',
-      code: code,
-      redirect_uri: redirectUri,
-      code_verifier: codeVerifier,
-      scope: MICROSOFT_SCOPES
-    });
-    const res = await getFetch()('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString()
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.access_token) {
-      throw new Error('Không đổi được mã xác thực Microsoft: ' + (data.error_description || data.error || res.status));
-    }
-    return {
-      accessToken: data.access_token,
-      refreshToken: data.refresh_token || '',
-      expiresAt: Date.now() + Math.max(60, Number(data.expires_in) || 3600) * 1000
-    };
-  }
-
-  async function refreshMicrosoftToken(session) {
-    const s = session || loadSession();
-    if (!s || s.provider !== 'microsoft' || !s.refreshToken) {
-      const err = new Error('Phiên đăng nhập Microsoft đã hết hạn. Vui lòng đăng nhập lại.');
-      err.code = 'TOKEN_EXPIRED';
-      throw err;
-    }
-    const cfg = getConfig();
-    const body = new URLSearchParams({
-      client_id: cfg.microsoftClientId,
-      grant_type: 'refresh_token',
-      refresh_token: s.refreshToken,
-      scope: MICROSOFT_SCOPES
-    });
-    const res = await getFetch()('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString()
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.access_token) {
-      const err = new Error('Không gia hạn được phiên Microsoft: ' + (data.error_description || data.error || res.status));
-      err.code = 'TOKEN_EXPIRED';
-      throw err;
-    }
-    s.accessToken = data.access_token;
-    if (data.refresh_token) s.refreshToken = data.refresh_token;
-    s.expiresAt = Date.now() + Math.max(60, Number(data.expires_in) || 3600) * 1000;
-    s.tokenExpired = false;
-    saveSession(s);
-    return s;
+    if (!accessToken && !error) return null;
+    return { accessToken, expiresIn, state, error, errorDesc };
   }
 
   async function ensureFreshToken(session) {
-    let s = session || loadSession();
+    const s = session || loadSession();
     if (!s || !s.accessToken) {
-      const err = new Error('Bạn chưa đăng nhập tài khoản đám mây.');
+      const err = new Error('Bạn chưa đăng nhập tài khoản Google.');
       err.code = 'NOT_SIGNED_IN';
       throw err;
     }
     const soonExpired = !s.expiresAt || (Date.now() + 90 * 1000 >= s.expiresAt);
     if (!soonExpired) return s;
 
-    if (s.provider === 'microsoft' && s.refreshToken) {
-      return refreshMicrosoftToken(s);
-    }
     s.tokenExpired = true;
     saveSession(s);
-    const err = new Error('Phiên đăng nhập ' + getProviderLabel(s.provider) + ' đã hết hạn. Bấm "Gia hạn đăng nhập" để tiếp tục sao lưu.');
+    const err = new Error('Phiên đăng nhập Google đã hết hạn. Bấm "Gia hạn phiên đăng nhập" để tiếp tục sao lưu.');
     err.code = 'TOKEN_EXPIRED';
     throw err;
   }
 
-  async function fetchUserProfile(provider, accessToken) {
-    if (provider === 'google') {
-      const res = await getFetch()('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: 'Bearer ' + accessToken }
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.email) {
-        throw new Error('Không lấy được email tài khoản Google (' + res.status + ').');
-      }
-      return {
-        email: String(data.email).trim().toLowerCase(),
-        name: String(data.name || data.email).trim()
-      };
+  async function fetchGoogleProfile(accessToken) {
+    const res = await getFetch()('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: 'Bearer ' + accessToken }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.email) {
+      throw new Error('Không lấy được email tài khoản Google (' + res.status + ').');
     }
-
-    if (provider === 'microsoft') {
-      const res = await getFetch()('https://graph.microsoft.com/v1.0/me?$select=displayName,mail,userPrincipalName', {
-        headers: { Authorization: 'Bearer ' + accessToken }
-      });
-      const data = await res.json().catch(() => ({}));
-      const email = String(data.mail || data.userPrincipalName || '').trim().toLowerCase();
-      if (!res.ok || !email) {
-        throw new Error('Không lấy được email tài khoản Microsoft (' + res.status + ').');
-      }
-      return {
-        email: email,
-        name: String(data.displayName || email).trim()
-      };
-    }
-
-    throw new Error('Nhà cung cấp không hợp lệ.');
+    return {
+      email: String(data.email).trim().toLowerCase(),
+      name: String(data.name || data.email).trim()
+    };
   }
 
   async function handleOAuthCallbackUrl(urlStr) {
@@ -422,48 +275,36 @@
     if (parsed.error) {
       throw new Error('Đăng nhập bị từ chối hoặc lỗi: ' + (parsed.errorDesc || parsed.error));
     }
-    if (!pending || !pending.provider || !pending.state) {
+    if (!pending || pending.provider !== 'google' || !pending.state) {
       throw new Error('Phiên xác thực đã hết hạn. Vui lòng bấm đăng nhập lại.');
     }
     if (parsed.state !== pending.state) {
       throw new Error('Mã bảo mật OAuth (state) không khớp. Vui lòng thử đăng nhập lại.');
     }
-
-    let tokenData;
-    if (pending.provider === 'google') {
-      if (!parsed.accessToken) {
-        throw new Error('Không nhận được mã truy cập từ Google.');
-      }
-      tokenData = {
-        accessToken: parsed.accessToken,
-        refreshToken: '',
-        expiresAt: Date.now() + Math.max(60, parsed.expiresIn || 3600) * 1000
-      };
-    } else if (pending.provider === 'microsoft') {
-      if (!parsed.code || !pending.codeVerifier) {
-        throw new Error('Thiếu mã xác thực PKCE từ Microsoft.');
-      }
-      tokenData = await exchangeMicrosoftCode(parsed.code, pending.codeVerifier, pending.redirectUri);
-    } else {
-      throw new Error('Nhà cung cấp OAuth không được hỗ trợ.');
+    if (!parsed.accessToken) {
+      throw new Error('Không nhận được mã truy cập từ Google.');
     }
 
-    const profile = await fetchUserProfile(pending.provider, tokenData.accessToken);
+    const tokenData = {
+      accessToken: parsed.accessToken,
+      expiresAt: Date.now() + Math.max(60, parsed.expiresIn || 3600) * 1000
+    };
+
+    const profile = await fetchGoogleProfile(tokenData.accessToken);
     const prev = loadSession();
     const isSameVerifiedAccount = Boolean(
       pending.reauth &&
       prev &&
       prev.otpVerified &&
-      prev.provider === pending.provider &&
+      prev.provider === 'google' &&
       prev.email === profile.email
     );
 
     const session = {
-      provider: pending.provider,
+      provider: 'google',
       email: profile.email,
       name: profile.name,
       accessToken: tokenData.accessToken,
-      refreshToken: tokenData.refreshToken || (isSameVerifiedAccount ? (prev.refreshToken || '') : ''),
       expiresAt: tokenData.expiresAt,
       tokenExpired: false,
       otpVerified: isSameVerifiedAccount,
@@ -483,7 +324,7 @@
     return { session: session, reauthenticated: isSameVerifiedAccount };
   }
 
-  // ---------- Gửi & Xác minh OTP 6 số qua Email tài khoản ----------
+  // ---------- Gửi & Xác minh OTP 6 số qua Gmail tài khoản ----------
   function encodeUtf8Base64(str) {
     const bytes = new TextEncoder().encode(str);
     let bin = '';
@@ -501,7 +342,7 @@
       'Mã này có hiệu lực trong 5 phút và chỉ dùng cho tài khoản ' + email + '.',
       'Nếu bạn không yêu cầu đăng nhập ID Scan, hãy bỏ qua email này và không chia sẻ mã cho bất kỳ ai.',
       '',
-      '— ID Scan (Zero-Knowledge E2EE Backup)'
+      '— ID Scan (AES-256-GCM + OTP + PIN)'
     ].join('\r\n');
     return { subject, textBody };
   }
@@ -534,29 +375,6 @@
     }
   }
 
-  async function sendMicrosoftOtpEmail(accessToken, email, code) {
-    const { subject, textBody } = buildOtpEmailContent(email, code);
-    const res = await getFetch()('https://graph.microsoft.com/v1.0/me/sendMail', {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + accessToken,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        message: {
-          subject: subject,
-          body: { contentType: 'Text', content: textBody },
-          toRecipients: [{ emailAddress: { address: email } }]
-        },
-        saveToSentItems: false
-      })
-    });
-    if (!res.ok && res.status !== 202) {
-      const detail = await res.text().catch(() => '');
-      throw new Error('Không gửi được email OTP qua Microsoft Graph (HTTP ' + res.status + '). Hãy kiểm tra quyền Mail.Send trên Azure App. ' + detail.slice(0, 140));
-    }
-  }
-
   function getOtpCooldownRemainingMs() {
     if (!runtimeOtp || !runtimeOtp.sentAt) return 0;
     return Math.max(0, OTP_RESEND_COOLDOWN_MS - (Date.now() - runtimeOtp.sentAt));
@@ -574,13 +392,7 @@
     const nonce = IDCrypto.generateRandomToken(16);
     const hash = await IDCrypto.hashOtp(code, nonce);
 
-    if (s.provider === 'google') {
-      await sendGoogleOtpEmail(s.accessToken, s.email, code);
-    } else if (s.provider === 'microsoft') {
-      await sendMicrosoftOtpEmail(s.accessToken, s.email, code);
-    } else {
-      throw new Error('Nhà cung cấp không hợp lệ.');
-    }
+    await sendGoogleOtpEmail(s.accessToken, s.email, code);
 
     runtimeOtp = {
       hash: hash,
@@ -625,7 +437,7 @@
     return s;
   }
 
-  // ---------- Thao tác tệp riêng tư trên Google Drive appDataFolder & OneDrive AppRoot ----------
+  // ---------- Thao tác tệp riêng tư trên Google Drive appDataFolder ----------
   async function findGoogleAppDataFile(accessToken, filename) {
     const q = encodeURIComponent("name='" + filename + "' and trashed=false");
     const url = 'https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name,modifiedTime,size)&q=' + q;
@@ -724,80 +536,30 @@
     return res.json().catch(() => ({}));
   }
 
-  async function readOneDriveAppRootJson(accessToken, filename) {
-    const url = 'https://graph.microsoft.com/v1.0/me/drive/special/approot:/' + encodeURIComponent(filename) + ':/content';
-    const res = await getFetch()(url, {
-      headers: { Authorization: 'Bearer ' + accessToken }
-    });
-    if (res.status === 404) return null;
-    if (res.status === 401) {
-      const err = new Error('Phiên Microsoft đã hết hạn.');
-      err.code = 'TOKEN_EXPIRED';
-      throw err;
-    }
-    if (!res.ok) {
-      throw new Error('Không đọc được ' + filename + ' trên OneDrive AppRoot (HTTP ' + res.status + ').');
-    }
-    return res.json();
-  }
-
-  async function writeOneDriveAppRootJson(accessToken, filename, obj) {
-    const url = 'https://graph.microsoft.com/v1.0/me/drive/special/approot:/' + encodeURIComponent(filename) + ':/content';
-    const res = await getFetch()(url, {
-      method: 'PUT',
-      headers: {
-        Authorization: 'Bearer ' + accessToken,
-        'Content-Type': 'application/json; charset=UTF-8'
-      },
-      body: JSON.stringify(obj)
-    });
-    if (res.status === 401) {
-      const err = new Error('Phiên Microsoft đã hết hạn.');
-      err.code = 'TOKEN_EXPIRED';
-      throw err;
-    }
-    if (!res.ok) {
-      throw new Error('Không ghi được ' + filename + ' lên OneDrive AppRoot (HTTP ' + res.status + ').');
-    }
-    return res.json().catch(() => ({}));
-  }
-
   async function readCloudJson(filename) {
-    let s = await ensureFreshToken();
+    const s = await ensureFreshToken();
     try {
-      if (s.provider === 'google') return await readGoogleAppDataJson(s.accessToken, filename);
-      if (s.provider === 'microsoft') return await readOneDriveAppRootJson(s.accessToken, filename);
+      return await readGoogleAppDataJson(s.accessToken, filename);
     } catch (e) {
-      if (e && e.code === 'TOKEN_EXPIRED' && s.provider === 'microsoft' && s.refreshToken) {
-        s = await refreshMicrosoftToken(s);
-        return readOneDriveAppRootJson(s.accessToken, filename);
-      }
       if (e && e.code === 'TOKEN_EXPIRED') {
         s.tokenExpired = true;
         saveSession(s);
       }
       throw e;
     }
-    throw new Error('Nhà cung cấp không hợp lệ.');
   }
 
   async function writeCloudJson(filename, obj) {
-    let s = await ensureFreshToken();
+    const s = await ensureFreshToken();
     try {
-      if (s.provider === 'google') return await writeGoogleAppDataJson(s.accessToken, filename, obj);
-      if (s.provider === 'microsoft') return await writeOneDriveAppRootJson(s.accessToken, filename, obj);
+      return await writeGoogleAppDataJson(s.accessToken, filename, obj);
     } catch (e) {
-      if (e && e.code === 'TOKEN_EXPIRED' && s.provider === 'microsoft' && s.refreshToken) {
-        s = await refreshMicrosoftToken(s);
-        return writeOneDriveAppRootJson(s.accessToken, filename, obj);
-      }
       if (e && e.code === 'TOKEN_EXPIRED') {
         s.tokenExpired = true;
         saveSession(s);
       }
       throw e;
     }
-    throw new Error('Nhà cung cấp không hợp lệ.');
   }
 
   // ---------- Kiểm tra trạng thái đám mây, thiết lập / mở khóa Mã PIN, Sao lưu & Khôi phục ----------
@@ -839,7 +601,7 @@
     await writeCloudJson(KEY_FILENAME, {
       v: 1,
       app: 'ID Scan',
-      provider: s.provider,
+      provider: 'google',
       email: s.email,
       accountSecret: accountSecret,
       pinSalt: pinSalt,
@@ -860,7 +622,7 @@
 
     const keyDoc = await readCloudJson(KEY_FILENAME);
     if (!keyDoc || !keyDoc.accountSecret || !keyDoc.pinSalt) {
-      throw new Error('Không tìm thấy khóa tài khoản trên đám mây. Hãy thiết lập Mã PIN mới.');
+      throw new Error('Không tìm thấy khóa tài khoản trên Google Drive. Hãy thiết lập Mã PIN mới.');
     }
 
     const pinMaterial = await IDCrypto.derivePinMaterial(pin, keyDoc.pinSalt);
@@ -872,7 +634,7 @@
         envelope: envelope,
         pinMaterial: pinMaterial,
         accountSecret: keyDoc.accountSecret,
-        provider: s.provider,
+        provider: 'google',
         email: s.email
       });
     }
@@ -931,7 +693,7 @@
       records: records,
       pinMaterial: pinMaterial,
       accountSecret: s.accountSecret,
-      provider: s.provider,
+      provider: 'google',
       email: s.email
     });
 
@@ -950,7 +712,7 @@
 
     const keyDoc = await readCloudJson(KEY_FILENAME);
     if (!keyDoc || !keyDoc.accountSecret || !keyDoc.pinSalt) {
-      throw new Error('Không tìm thấy tệp khóa trên đám mây.');
+      throw new Error('Không tìm thấy tệp khóa trên Google Drive.');
     }
     const envelope = await readCloudJson(BACKUP_FILENAME);
     if (!envelope || !envelope.ct) {
@@ -970,7 +732,7 @@
       envelope: envelope,
       pinMaterial: pinMaterial,
       accountSecret: keyDoc.accountSecret,
-      provider: s.provider,
+      provider: 'google',
       email: s.email
     });
 
@@ -999,7 +761,7 @@
     await writeCloudJson(KEY_FILENAME, {
       v: 1,
       app: 'ID Scan',
-      provider: s.provider,
+      provider: 'google',
       email: s.email,
       accountSecret: accountSecret,
       pinSalt: newPinSalt,
@@ -1026,11 +788,9 @@
     KEY_FILENAME,
     BACKUP_FILENAME,
     GOOGLE_SCOPES,
-    MICROSOFT_SCOPES,
     setFetchImpl,
     isNativeCapacitor,
     getConfig,
-    saveConfig,
     loadSession,
     saveSession,
     hasActivePinMaterial,
@@ -1042,7 +802,6 @@
     startLogin,
     parseOAuthParamsFromUrl,
     handleOAuthCallbackUrl,
-    refreshMicrosoftToken,
     ensureFreshToken,
     getOtpCooldownRemainingMs,
     sendEmailOtp,

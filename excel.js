@@ -820,11 +820,12 @@
     return rows;
   }
 
-  function excelSerialToDate(serial) {
+  function excelSerialToDate(serial, isDate1904) {
     const num = Number(serial);
     if (!isFinite(num) || num < 20000 || num > 80000) return null;
-    // Excel epoch 1899-12-30 (tính luôn lỗi năm nhuận 1900 của Excel)
-    const ms = Math.round((num - 25569) * 86400 * 1000);
+    // Excel epoch: 1900 system (25569 days to 1970-01-01) hoặc Mac 1904 system (24107 days)
+    const epochOffset = isDate1904 ? 24107 : 25569;
+    const ms = Math.round((num - epochOffset) * 86400 * 1000);
     const utc = new Date(ms);
     if (isNaN(utc.getTime())) return null;
     return new Date(
@@ -833,47 +834,154 @@
     );
   }
 
-  function parseDateCellToVN(raw) {
-    const s = String(raw == null ? '' : raw).trim();
+  function parseDateCellToVN(raw, isDate1904) {
+    const s = String(raw == null ? '' : raw).replace(/\u00A0/g, ' ').replace(/^'+/, '').trim();
     if (!s) return '';
     if (/^\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{4}$/.test(s) || /^\d{8}$/.test(s)) {
       return formatDateVN(s);
     }
-    if (/^\d+(\.\d+)?$/.test(s)) {
-      const d = excelSerialToDate(s);
+    if (/^\d+([.,]\d+)?$/.test(s)) {
+      const d = excelSerialToDate(s.replace(',', '.'), isDate1904);
       if (d) return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear();
     }
     return s;
   }
 
-  function parseDateTimeToTs(raw, sheetName) {
-    const s = String(raw == null ? '' : raw).trim();
+  function extractMonthYearHint(text) {
+    const s = String(text || '').trim();
+    if (!s) return null;
+    // dd-MM-yyyy hoặc dd/MM/yyyy trong tên file/sheet
+    let m = s.match(/(?:^|\D)(\d{1,2})[\/\-.](\d{1,2})[\/\-.](20\d{2})(?:\D|$)/);
+    if (m) {
+      const dd = +m[1], mm = +m[2], yy = +m[3];
+      if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) return { year: yy, month: mm, day: dd };
+    }
+    // yyyy-MM-dd
+    m = s.match(/(?:^|\D)(20\d{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})(?:\D|$)/);
+    if (m) {
+      const yy = +m[1], mm = +m[2], dd = +m[3];
+      if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) return { year: yy, month: mm, day: dd };
+    }
+    // MM.YYYY, MM-YYYY, MM_YYYY, MM/YYYY (vd: 11.2026, Thang_11.2026)
+    m = s.match(/(?:^|\D)(\d{1,2})[.\-_\/](20\d{2})(?:\D|$)/);
+    if (m) {
+      const mm = +m[1], yy = +m[2];
+      if (mm >= 1 && mm <= 12) return { year: yy, month: mm, day: 1 };
+    }
+    // YYYY-MM hoặc YYYY.MM
+    m = s.match(/(?:^|\D)(20\d{2})[.\-_\/](\d{1,2})(?:\D|$)/);
+    if (m) {
+      const yy = +m[1], mm = +m[2];
+      if (mm >= 1 && mm <= 12) return { year: yy, month: mm, day: 1 };
+    }
+    return null;
+  }
+
+  function applyAmPm(hour, meridiem) {
+    let h = hour;
+    const tag = String(meridiem || '').trim().toUpperCase();
+    if (tag === 'PM' || tag === 'CH') {
+      if (h < 12) h += 12;
+    } else if (tag === 'AM' || tag === 'SA') {
+      if (h === 12) h = 0;
+    }
+    return h;
+  }
+
+  function buildValidatedLocalTs(year, month, day, hour, minute, second) {
+    const y = year < 100 ? (2000 + year) : year;
+    if (y < 2000 || y > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) return null;
+    const d = new Date(y, month - 1, day, hour, minute, second);
+    if (isNaN(d.getTime())) return null;
+    if (d.getFullYear() !== y || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
+    return d.getTime();
+  }
+
+  function resolveDayMonthYear(p1, p2, year, sheetHint) {
+    // Mặc định ưu tiên định dạng Việt Nam dd/MM/yyyy
+    // Nếu p1 <= 12 và p2 > 12 (vd 11/25/2026 từ Google Sheets locale Mỹ) -> tự hiểu là MM/dd/yyyy
+    if (p1 >= 1 && p1 <= 12 && p2 > 12 && p2 <= 31) {
+      return { day: p2, month: p1, year: year };
+    }
+    // Nếu cả 2 <= 12 nhưng tên sheet ghi rõ tháng (vd sheet 11.2026) khớp p1 mà không khớp p2 -> MM/dd/yyyy
+    if (sheetHint && sheetHint.month && p1 === sheetHint.month && p2 !== sheetHint.month && p2 >= 1 && p2 <= 12) {
+      return { day: p2, month: p1, year: year };
+    }
+    return { day: p1, month: p2, year: year };
+  }
+
+  function parseDateTimeToTs(raw, sheetName, fileName, isDate1904) {
+    const s = String(raw == null ? '' : raw)
+      .replace(/\u00A0/g, ' ')
+      .replace(/^['"]+/, '')
+      .replace(/['"]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const sheetHint = extractMonthYearHint(sheetName);
+
     if (s) {
-      // dd/MM/yyyy HH:mm(:ss)
-      let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?:[\sT]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
-      if (m) {
-        const d = new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
-        if (!isNaN(d.getTime())) return d.getTime();
+      // 1. Excel numeric serial (hỗ trợ cả dấu chấm lẫn dấu phẩy thập phân)
+      if (/^\d+([.,]\d+)?$/.test(s)) {
+        const d = excelSerialToDate(s.replace(',', '.'), isDate1904);
+        if (d) return { ts: d.getTime(), explicit: true };
       }
-      // yyyy-MM-dd HH:mm(:ss)
-      m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
-      if (m) {
-        const d = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
-        if (!isNaN(d.getTime())) return d.getTime();
+
+      // 2. ISO 8601 có múi giờ Z / ±HH:MM (vd 2026-11-20T08:30:15.000Z)
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+        const parsed = Date.parse(s);
+        if (!isNaN(parsed)) return { ts: parsed, explicit: true };
       }
-      // Excel numeric serial
-      if (/^\d+(\.\d+)?$/.test(s)) {
-        const d = excelSerialToDate(s);
-        if (d) return d.getTime();
+
+      // 3. yyyy-MM-dd hoặc yyyy/MM/dd [giờ] [AM/PM/SA/CH]
+      let m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})(?:[\sT,·\-]+(?:lúc\s*)?(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?(?:\.\d+)?(?:\s*(AM|PM|SA|CH))?)?$/i);
+      if (m) {
+        const hh = m[4] != null ? applyAmPm(+m[4], m[7]) : 0;
+        const ts = buildValidatedLocalTs(+m[1], +m[2], +m[3], hh, +(m[5] || 0), +(m[6] || 0));
+        if (ts !== null) return { ts: ts, explicit: true };
+      }
+
+      // 4. dd/MM/yyyy (hoặc d/M/yy, hoặc MM/dd/yyyy) [giờ] [AM/PM/SA/CH]
+      m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})(?:[\sT,·\-]+(?:lúc\s*)?(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?(?:\.\d+)?(?:\s*(AM|PM|SA|CH))?)?$/i);
+      if (m) {
+        const dmy = resolveDayMonthYear(+m[1], +m[2], +m[3], sheetHint);
+        const hh = m[4] != null ? applyAmPm(+m[4], m[7]) : 0;
+        const ts = buildValidatedLocalTs(dmy.year, dmy.month, dmy.day, hh, +(m[5] || 0), +(m[6] || 0));
+        if (ts !== null) return { ts: ts, explicit: true };
+      }
+
+      // 5. Giờ trước, ngày sau (chuẩn toLocaleString('vi-VN'): "08:30:15 20/11/2026", "08:30:15, 20/11/2026", "2:30 CH 20/11/2026")
+      m = s.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?(?:\s*(AM|PM|SA|CH))?[\s,·\-]+(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/i);
+      if (m) {
+        const dmy = resolveDayMonthYear(+m[5], +m[6], +m[7], sheetHint);
+        const hh = applyAmPm(+m[1], m[4]);
+        const ts = buildValidatedLocalTs(dmy.year, dmy.month, dmy.day, hh, +m[2], +(m[3] || 0));
+        if (ts !== null) return { ts: ts, explicit: true };
+      }
+
+      // 6. Giờ trước, yyyy-MM-dd sau ("08:30:15 2026-11-20")
+      m = s.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?(?:\s*(AM|PM|SA|CH))?[\s,·\-]+(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/i);
+      if (m) {
+        const hh = applyAmPm(+m[1], m[4]);
+        const ts = buildValidatedLocalTs(+m[5], +m[6], +m[7], hh, +m[2], +(m[3] || 0));
+        if (ts !== null) return { ts: ts, explicit: true };
       }
     }
-    // Dự phòng lấy tháng từ tên sheet MM.YYYY
-    const sm = String(sheetName || '').match(/^(\d{2})\.(\d{4})$/);
-    if (sm) {
-      const d = new Date(+sm[2], +sm[1] - 1, 1, 8, 0, 0);
-      if (!isNaN(d.getTime())) return d.getTime();
+
+    // 7. Dự phòng lấy mốc thời gian từ tên sheet (vd 11.2026, Tháng 11-2026)
+    if (sheetHint) {
+      const ts = buildValidatedLocalTs(sheetHint.year, sheetHint.month, sheetHint.day, 8, 0, 0);
+      if (ts !== null) return { ts: ts, explicit: true };
     }
-    return Date.now();
+
+    // 8. Dự phòng lấy mốc thời gian từ tên file (vd ID_EScan_Ngay_20-11-2026_1530.xlsx)
+    const fileHint = extractMonthYearHint(fileName);
+    if (fileHint) {
+      const ts = buildValidatedLocalTs(fileHint.year, fileHint.month, fileHint.day, 8, 0, 0);
+      if (ts !== null) return { ts: ts, explicit: true };
+    }
+
+    return { ts: Date.now(), explicit: false };
   }
 
   function normalizeCccdImport(raw) {
@@ -908,16 +1016,25 @@
       else if (h.indexOf('hon nhan') !== -1) map.marital = i;
       else if (h.indexOf('nha thau') !== -1) map.contractor = i;
       else if (h.indexOf('ghi chu') !== -1) map.note = i;
-      else if (h.indexOf('thoi gian') !== -1) map.scanTime = i;
+      else if (
+        h.indexOf('thoi gian') !== -1 ||
+        h.indexOf('ngay quet') !== -1 ||
+        h.indexOf('quet luc') !== -1 ||
+        h.indexOf('ngay gio') !== -1 ||
+        h.indexOf('timestamp') !== -1 ||
+        h.indexOf('scan time') !== -1 ||
+        h === 'ngay' || h === 'date' || h === 'time'
+      ) map.scanTime = i;
     }
     return map;
   }
 
   /**
-   * Đọc file Excel (.xlsx) — hỗ trợ nhiều sheet MM.YYYY và cả mẫu 13 cột lẫn mẫu 9 cột cũ.
+   * Đọc file Excel (.xlsx) — hỗ trợ nhiều sheet MM.YYYY và cả mẫu 13 cột lẫn mẫu cũ.
    * Trả về { records: [...], sheetsRead: number }.
    */
-  function parseXlsx(bytes) {
+  function parseXlsx(bytes, opts) {
+    const fileName = (opts && opts.fileName) ? String(opts.fileName) : '';
     const files = readZip(bytes);
     const sharedStrings = files.has('xl/sharedStrings.xml')
       ? parseSharedStrings(decodeUtf8(files.get('xl/sharedStrings.xml')))
@@ -941,8 +1058,10 @@
     }
 
     const sheetList = [];
+    let isDate1904 = false;
     if (files.has('xl/workbook.xml')) {
       const wbXml = decodeUtf8(files.get('xl/workbook.xml'));
+      isDate1904 = /<workbookPr\b[^>]*\bdate1904="(?:1|true)"/i.test(wbXml);
       const shRe = /<sheet\b([^>]+)\/?>/g;
       let sm;
       while ((sm = shRe.exec(wbXml)) !== null) {
@@ -971,32 +1090,49 @@
       const rows = parseWorksheetRows(xml, sharedStrings);
       if (rows.length < 2) continue;
 
-      const colMap = mapColumnsFromHeader(rows[0]);
-      if (colMap.cccd === undefined || colMap.fullName === undefined) continue;
+      // Tự động tìm dòng tiêu đề trong 10 dòng đầu (hỗ trợ cả file có dòng tiêu đề lớn ở trên)
+      let headerIdx = -1;
+      let colMap = null;
+      const scanLimit = Math.min(rows.length, 10);
+      for (let hIdx = 0; hIdx < scanLimit; hIdx++) {
+        const candidate = mapColumnsFromHeader(rows[hIdx]);
+        if (candidate.cccd !== undefined && candidate.fullName !== undefined) {
+          headerIdx = hIdx;
+          colMap = candidate;
+          break;
+        }
+      }
+      if (headerIdx === -1 || !colMap) continue;
       sheetsRead++;
 
-      for (let r = 1; r < rows.length; r++) {
+      for (let r = headerIdx + 1; r < rows.length; r++) {
         const row = rows[r];
         const cccd = normalizeCccdImport(row[colMap.cccd]);
         const fullName = String(row[colMap.fullName] || '').trim();
         if (!cccd && !fullName) continue;
 
         const cmnd = colMap.cmnd !== undefined ? String(row[colMap.cmnd] || '').trim() : '';
-        const dob = colMap.dob !== undefined ? parseDateCellToVN(row[colMap.dob]) : '';
+        const dob = colMap.dob !== undefined ? parseDateCellToVN(row[colMap.dob], isDate1904) : '';
         const gender = colMap.gender !== undefined ? String(row[colMap.gender] || '').trim() : '';
         const address = colMap.address !== undefined ? String(row[colMap.address] || '').trim() : '';
-        const issueDate = colMap.issueDate !== undefined ? parseDateCellToVN(row[colMap.issueDate]) : '';
+        const issueDate = colMap.issueDate !== undefined ? parseDateCellToVN(row[colMap.issueDate], isDate1904) : '';
         const phone = colMap.phone !== undefined ? normalizePhoneImport(row[colMap.phone]) : '';
         const maritalRaw = colMap.marital !== undefined ? String(row[colMap.marital] || '').trim() : '';
         const marital = (maritalRaw === 'Độc thân' || maritalRaw === 'Đã kết hôn') ? maritalRaw : '';
         const contractor = colMap.contractor !== undefined ? String(row[colMap.contractor] || '').trim() : '';
         const note = colMap.note !== undefined ? String(row[colMap.note] || '').trim() : '';
-        const ts = parseDateTimeToTs(colMap.scanTime !== undefined ? row[colMap.scanTime] : '', sh.name);
-        const dateKey = localDateKeyFromTs(ts);
+        const parsedTs = parseDateTimeToTs(
+          colMap.scanTime !== undefined ? row[colMap.scanTime] : '',
+          sh.name,
+          fileName,
+          isDate1904
+        );
+        const dateKey = localDateKeyFromTs(parsedTs.ts);
 
         out.push({
-          ts: ts,
+          ts: parsedTs.ts,
           dateKey: dateKey,
+          hasScanTime: parsedTs.explicit,
           source: 'qr',
           f: [cccd, cmnd, fullName, dob, gender, address, issueDate],
           phone: phone,

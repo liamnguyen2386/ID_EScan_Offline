@@ -263,7 +263,7 @@
   .btn-cloud-open:active { background: #d9ebff; }
   .btn-cloud-open.warn { background: var(--warn-bg); border-color: #f3d285; color: var(--warn); }
 
-  /* Hộp thoại đăng nhập Google / Microsoft, OTP & Mã PIN Zero-Knowledge */
+  /* Hộp thoại đăng nhập Google, OTP & Mã PIN */
   .modal-cloud { max-height: 90dvh; overflow-y: auto; }
   .cloud-badge-e2ee { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
     border-radius: 999px; background: #e8f5e9; color: var(--ok-dark); font-size: 12px;
@@ -294,13 +294,6 @@
   .cloud-kv div { display: flex; justify-content: space-between; gap: 8px; }
   .cloud-kv span { color: var(--muted); flex: none; }
   .cloud-kv strong { color: var(--ink); text-align: right; word-break: break-word; }
-  .cloud-cfg { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
-    background: #f9fbfd; }
-  .cloud-cfg summary { font-size: 13px; font-weight: 700; color: var(--brand-dark); cursor: pointer; }
-  .cloud-cfg-body { margin-top: 10px; }
-  .cloud-uri-box { background: #eef4fa; border-radius: 8px; padding: 7px 9px; font-size: 11.5px;
-    color: var(--ink); word-break: break-all; margin-bottom: 8px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 </style>
 </head>
 <body>
@@ -319,7 +312,7 @@
         <span class="cloud-dot" id="cloudDot" aria-hidden="true"></span>
         <div class="cloud-bar-text">
           <div class="cloud-bar-title" id="cloudBarTitle">Sao lưu dự phòng: Chưa đăng nhập</div>
-          <div class="cloud-bar-sub" id="cloudBarSub">Google Drive / OneDrive · Mã hóa Zero-Knowledge</div>
+          <div class="cloud-bar-sub" id="cloudBarSub">Google Drive · AES-256-GCM + OTP + PIN</div>
         </div>
       </div>
       <button type="button" class="btn-cloud-open" id="btnCloudOpen">Đăng nhập</button>
@@ -450,16 +443,16 @@
   </div>
 </div>
 
-<!-- Hộp thoại Đăng nhập Google / Microsoft, Xác minh OTP Email, Mã PIN Zero-Knowledge & Tài khoản -->
+<!-- Hộp thoại Đăng nhập Google, Xác minh OTP Email, Mã PIN & Tài khoản -->
 <div class="modal-bg" id="cloudModal" hidden role="dialog" aria-modal="true" aria-labelledby="cloudModalTitle">
   <div class="modal modal-cloud">
     <h2 id="cloudModalTitle">Sao lưu mã hóa đám mây</h2>
     <div id="cloudMsg" class="cloud-msg" hidden></div>
 
-    <!-- 1. Chọn tài khoản đăng nhập Google / Microsoft -->
+    <!-- 1. Đăng nhập tài khoản Google -->
     <div id="cloudViewLogin" hidden>
-      <div class="cloud-badge-e2ee">Zero-Knowledge AES-256-GCM · OTP Email + Mã PIN riêng</div>
-      <p>Đăng nhập để tự động sao lưu mã hóa lên thư mục ứng dụng riêng trên <b>Google Drive</b> hoặc <b>OneDrive</b> mỗi khi có dữ liệu mới. Chỉ đúng tài khoản và Mã PIN của bạn mới giải mã được.</p>
+      <div class="cloud-badge-e2ee">AES-256-GCM + OTP + PIN</div>
+      <p>Đăng nhập bằng tài khoản <b>Google</b> để tự động sao lưu mã hóa lên thư mục ứng dụng riêng trên <b>Google Drive</b> mỗi khi có dữ liệu mới. Chỉ đúng tài khoản Google và Mã PIN của bạn mới giải mã được.</p>
       <div class="modal-btns">
         <button type="button" class="cloud-provider-btn" id="btnLoginGoogle">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -470,34 +463,8 @@
           </svg>
           <span>Đăng nhập bằng Google</span>
         </button>
-        <button type="button" class="cloud-provider-btn" id="btnLoginMicrosoft">
-          <svg width="19" height="19" viewBox="0 0 21 21" aria-hidden="true">
-            <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
-            <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
-            <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
-            <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
-          </svg>
-          <span>Đăng nhập bằng Microsoft</span>
-        </button>
         <button type="button" class="mbtn cancel" data-cloud-close="1">Đóng</button>
       </div>
-
-      <details class="cloud-cfg" id="cloudCfgBox">
-        <summary>Cấu hình Client ID (Google / Microsoft)</summary>
-        <div class="cloud-cfg-body">
-          <p style="margin-bottom:8px;font-size:12.5px">Nhập OAuth Client ID từ Google Cloud Console / Microsoft Entra ID (xem hướng dẫn <b>CLOUD_SETUP.md</b>). Copy chính xác Redirect URI bên dưới:</p>
-          <div class="cloud-uri-box" id="cloudRedirectUriHint"></div>
-          <label class="cloud-field">
-            <span>Google OAuth Client ID (Web)</span>
-            <input type="text" id="cfgGoogleClientId" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
-          </label>
-          <label class="cloud-field">
-            <span>Microsoft Application (client) ID (SPA)</span>
-            <input type="text" id="cfgMicrosoftClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off">
-          </label>
-          <button type="button" class="mbtn secondary" id="btnSaveCloudCfg">Lưu cấu hình Client ID</button>
-        </div>
-      </details>
     </div>
 
     <!-- 2. Xác minh mã OTP 6 chữ số gửi về email tài khoản -->
@@ -514,12 +481,12 @@
       </div>
     </div>
 
-    <!-- 3. Thiết lập hoặc nhập Mã PIN khôi phục Zero-Knowledge -->
+    <!-- 3. Thiết lập hoặc nhập Mã PIN khôi phục -->
     <div id="cloudViewPin" hidden>
       <div class="cloud-badge-e2ee">Khóa AES-256-GCM sinh trực tiếp trên thiết bị</div>
       <p id="cloudPinDesc"></p>
       <div class="modal-warn" id="cloudPinWarn">
-        Mã PIN không bao giờ được gửi lên máy chủ. Nếu quên Mã PIN, ngay cả Google/Microsoft cũng không thể giải mã lại bản sao lưu cũ.
+        Mã PIN không bao giờ được gửi lên máy chủ. Nếu quên Mã PIN, ngay cả Google cũng không thể giải mã lại bản sao lưu cũ.
       </div>
       <label class="cloud-field">
         <span id="cloudPinLabel">Mã PIN / Mật khẩu khôi phục (tối thiểu 6 ký tự)</span>
@@ -680,6 +647,10 @@
     const d = new Date(ts);
     const hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     if (dateKey === todayKey()) return hm;
+    const curYear = new Date().getFullYear();
+    if (d.getFullYear() !== curYear) {
+      return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + hm;
+    }
     return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + ' ' + hm;
   }
 
@@ -1389,11 +1360,19 @@
 
       const k = keyOf(f);
       const hit = recordKeys.get(k) || (/^\d{12}$/.test(f[0]) ? recordByCccd.get(f[0]) : null);
+      const itemTs = Number(item.ts);
+      const validItemTs = isFinite(itemTs) && itemTs > 0 ? itemTs : null;
       if (hit) {
         let changed = false;
         const rec = hit.rec;
         for (let idx = 0; idx < FIELD_COUNT; idx++) {
           if (!rec.f[idx] && f[idx]) { rec.f[idx] = f[idx]; changed = true; }
+        }
+        // Nếu file nhập có mốc "Thời gian quét" gốc sớm hơn bản đang lưu (vd từng bị ghi nhầm ngày đồng bộ), khôi phục đúng mốc thời gian quét gốc
+        if (item.hasScanTime && validItemTs !== null && validItemTs < rec.ts) {
+          rec.ts = validItemTs;
+          rec.dateKey = localDateKey(validItemTs);
+          changed = true;
         }
         if (!rec.phone && phone) { rec.phone = phone; changed = true; }
         if (!rec.marital && marital) { rec.marital = marital; changed = true; }
@@ -1401,8 +1380,8 @@
         if (!rec.note && note) { rec.note = note; changed = true; }
         if (changed) updated++; else skipped++;
       } else {
-        const ts = Number(item.ts) || Date.now();
-        const dk = item.dateKey || localDateKey(ts);
+        const ts = validItemTs !== null ? validItemTs : Date.now();
+        const dk = localDateKey(ts);
         const rec = {
           id: String(item.id || (ts + '_' + Math.random().toString(36).slice(2, 7) + '_' + i)),
           ts: ts,
@@ -1451,7 +1430,7 @@
       const file = fileList[fi];
       try {
         const buf = await file.arrayBuffer();
-        const parsed = window.IDExcel.parseXlsx(new Uint8Array(buf));
+        const parsed = window.IDExcel.parseXlsx(new Uint8Array(buf), { fileName: file.name });
         if (!parsed || !Array.isArray(parsed.records)) continue;
         filesOk++;
         const res = mergeRecordItems(parsed.records, { defaultSource: 'qr', skipAutoBackup: true });
@@ -2351,7 +2330,7 @@
     });
   });
 
-  // ---------- Đăng nhập Google / Microsoft, OTP Email, Mã PIN Zero-Knowledge & Tự động sao lưu ----------
+  // ---------- Đăng nhập Google, OTP Email, Mã PIN & Tự động sao lưu ----------
   const cloudState = {
     syncing: false,
     pinMode: 'setup',   // 'setup' | 'unlock'
@@ -2388,16 +2367,6 @@
     $('cloudModalTitle').textContent = titles[name] || 'Sao lưu mã hóa đám mây';
   }
 
-  function populateCloudConfigInputs() {
-    if (!window.IDCloud) return;
-    const cfg = window.IDCloud.getConfig();
-    $('cfgGoogleClientId').value = cfg.googleClientId || '';
-    $('cfgMicrosoftClientId').value = cfg.microsoftClientId || '';
-    $('cloudRedirectUriHint').textContent =
-      'Web App (iPhone/PWA): ' + cfg.webRedirectUri + '\n' +
-      'Android APK (Bridge): ' + cfg.mobileCallbackBridge;
-  }
-
   function formatBackupClock(ts) {
     if (!ts) return 'Chưa có bản sao lưu';
     const d = new Date(ts);
@@ -2418,13 +2387,12 @@
     if (!s) {
       dot.className = 'cloud-dot';
       title.textContent = 'Sao lưu dự phòng: Chưa đăng nhập';
-      sub.textContent = 'Google Drive / OneDrive · Mã hóa Zero-Knowledge';
+      sub.textContent = 'Google Drive · AES-256-GCM + OTP + PIN';
       btn.textContent = 'Đăng nhập';
       return;
     }
 
-    const pLabel = window.IDCloud.getProviderLabel(s.provider);
-    title.textContent = pLabel + ' · ' + s.email;
+    title.textContent = 'Google · ' + s.email;
 
     if (!s.otpVerified) {
       dot.className = 'cloud-dot warn';
@@ -2436,7 +2404,7 @@
 
     if (s.tokenExpired) {
       dot.className = 'cloud-dot warn';
-      sub.textContent = 'Phiên ' + pLabel + ' hết hạn · Bấm để gia hạn sao lưu';
+      sub.textContent = 'Phiên Google hết hạn · Bấm để gia hạn sao lưu';
       btn.textContent = 'Gia hạn';
       btn.classList.add('warn');
       return;
@@ -2488,16 +2456,14 @@
       showCloudView('Login');
       return;
     }
-    const pLabel = window.IDCloud.getProviderLabel(s.provider);
-    const storageLabel = window.IDCloud.getStorageLabel(s.provider);
     const unlocked = window.IDCloud.hasActivePinMaterial(s);
     const onlineTxt = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Đang ngoại tuyến' : 'Trực tuyến';
     const backupTxt = s.lastBackupAt ? formatBackupClock(s.lastBackupAt) : 'Chưa tải lên';
 
     $('cloudAccountKv').innerHTML =
       '<div><span>Tài khoản</span><strong>' + esc(s.email) + '</strong></div>' +
-      '<div><span>Nền tảng</span><strong>' + esc(pLabel + ' · ' + storageLabel) + '</strong></div>' +
-      '<div><span>Bảo mật</span><strong>Zero-Knowledge AES-256-GCM + OTP + Mã PIN</strong></div>' +
+      '<div><span>Nền tảng</span><strong>Google</strong></div>' +
+      '<div><span>Bảo mật</span><strong>AES-256-GCM + OTP + PIN</strong></div>' +
       '<div><span>Tần suất</span><strong>Tự động mỗi khi có dữ liệu mới</strong></div>' +
       '<div><span>Trạng thái</span><strong>' + esc(onlineTxt + (s.pendingBackup ? ' (có dữ liệu chờ gửi)' : '')) + '</strong></div>' +
       '<div><span>Sao lưu gần nhất</span><strong>' + esc(backupTxt) + '</strong></div>' +
@@ -2529,13 +2495,12 @@
   async function openOtpStepAndSend(autoSend) {
     const s = window.IDCloud.loadSession();
     if (!s) {
-      populateCloudConfigInputs();
       showCloudView('Login');
       $('cloudModal').hidden = false;
       return;
     }
     $('cloudOtpDesc').innerHTML =
-      'Đã xác thực <b>' + esc(window.IDCloud.getProviderLabel(s.provider)) + '</b> cho <b>' + esc(s.email) + '</b>.<br>' +
+      'Đã xác thực <b>Google</b> cho <b>' + esc(s.email) + '</b>.<br>' +
       'Nhập mã xác minh 6 chữ số được gửi về hộp thư email này để mở khóa sao lưu.';
     $('cloudOtpInput').value = '';
     showCloudView('Otp');
@@ -2560,7 +2525,7 @@
   async function openPinStepAfterInspect() {
     const s = window.IDCloud.loadSession();
     if (!s) return;
-    setCloudMsg('Đang kiểm tra bản sao lưu trên ' + window.IDCloud.getStorageLabel(s.provider) + '...', 'info');
+    setCloudMsg('Đang kiểm tra bản sao lưu trên Google Drive...', 'info');
     $('cloudModal').hidden = false;
     try {
       const info = await window.IDCloud.inspectCloudState();
@@ -2580,7 +2545,7 @@
         $('cloudPinConfirmWrap').hidden = false;
         $('btnSubmitPin').textContent = 'Đặt Mã PIN & bật tự động sao lưu';
         $('cloudPinDesc').innerHTML =
-          'Đây là lần đầu thiết lập cho <b>' + esc(s.email) + '</b>. Hãy tạo một <b>Mã PIN khôi phục riêng (tối thiểu 6 ký tự)</b> để mã hóa Zero-Knowledge mọi bản sao lưu.';
+          'Đây là lần đầu thiết lập cho <b>' + esc(s.email) + '</b>. Hãy tạo một <b>Mã PIN khôi phục riêng (tối thiểu 6 ký tự)</b> để mã hóa mọi bản sao lưu.';
       }
       showCloudView('Pin');
       setTimeout(() => { try { $('cloudPinInput').focus(); } catch (e) {} }, 60);
@@ -2593,7 +2558,6 @@
   async function openCloudModal() {
     if (!window.IDCloud) return;
     setCloudMsg('', '');
-    populateCloudConfigInputs();
     const s = window.IDCloud.loadSession();
     if (!s) {
       showCloudView('Login');
@@ -2606,7 +2570,7 @@
     }
     if (s.tokenExpired) {
       renderAccountView();
-      setCloudMsg('Phiên đăng nhập ' + window.IDCloud.getProviderLabel(s.provider) + ' đã hết hạn. Bấm "Gia hạn phiên đăng nhập" để tiếp tục tự động sao lưu.', 'warn');
+      setCloudMsg('Phiên đăng nhập Google đã hết hạn. Bấm "Gia hạn phiên đăng nhập" để tiếp tục tự động sao lưu.', 'warn');
       $('cloudModal').hidden = false;
       return;
     }
@@ -2693,14 +2657,13 @@
       updateCloudBar();
 
       if (result.reauthenticated) {
-        status('✔ Đã gia hạn phiên ' + window.IDCloud.getProviderLabel(result.session.provider) + '. Đang tiếp tục sao lưu...', 'ok');
+        status('✔ Đã gia hạn phiên Google. Đang tiếp tục sao lưu...', 'ok');
         await runAutoBackup({ silent: true, force: false });
       } else {
         await openOtpStepAndSend(true);
       }
       return true;
     } catch (e) {
-      populateCloudConfigInputs();
       showCloudView('Login');
       setCloudMsg('✘ ' + ((e && e.message) || e), 'err');
       $('cloudModal').hidden = false;
@@ -2711,7 +2674,6 @@
 
   async function initCloudOnStartup() {
     if (!window.IDCloud) return;
-    populateCloudConfigInputs();
     updateCloudBar();
 
     const currentHref = (typeof window !== 'undefined' && window.location) ? window.location.href : '';
@@ -2739,36 +2701,17 @@
     if (e.target.closest('[data-cloud-close]')) closeModals();
   });
 
-  $('btnSaveCloudCfg').onclick = () => {
-    const gId = $('cfgGoogleClientId').value.trim();
-    const mId = $('cfgMicrosoftClientId').value.trim();
-    window.IDCloud.saveConfig({ googleClientId: gId, microsoftClientId: mId });
-    setCloudMsg('✔ Đã lưu cấu hình Client ID trên thiết bị này.', 'ok');
-  };
-
-  async function beginProviderLogin(provider, opts) {
+  async function beginGoogleLogin(opts) {
     setCloudMsg('', '');
-    const cfg = window.IDCloud.getConfig();
-    if (provider === 'google' && !cfg.googleClientId) {
-      $('cloudCfgBox').open = true;
-      setCloudMsg('Chưa có Google Client ID. Hãy nhập Google Client ID ở mục "Cấu hình Client ID" bên dưới rồi bấm Lưu.', 'warn');
-      return;
-    }
-    if (provider === 'microsoft' && !cfg.microsoftClientId) {
-      $('cloudCfgBox').open = true;
-      setCloudMsg('Chưa có Microsoft Client ID. Hãy nhập Microsoft Client ID ở mục "Cấu hình Client ID" bên dưới rồi bấm Lưu.', 'warn');
-      return;
-    }
     try {
-      setCloudMsg('Đang chuyển sang trang đăng nhập ' + window.IDCloud.getProviderLabel(provider) + '...', 'info');
-      await window.IDCloud.startLogin(provider, opts);
+      setCloudMsg('Đang chuyển sang trang đăng nhập Google...', 'info');
+      await window.IDCloud.startLogin(opts);
     } catch (e) {
       setCloudMsg('✘ ' + ((e && e.message) || e), 'err');
     }
   }
 
-  $('btnLoginGoogle').onclick = () => beginProviderLogin('google');
-  $('btnLoginMicrosoft').onclick = () => beginProviderLogin('microsoft');
+  $('btnLoginGoogle').onclick = () => beginGoogleLogin();
 
   $('btnVerifyOtp').onclick = async () => {
     setCloudMsg('', '');
@@ -2804,7 +2747,6 @@
     window.IDCloud.clearAllAuthState();
     updateCloudBar();
     setCloudMsg('', '');
-    populateCloudConfigInputs();
     showCloudView('Login');
   };
 
@@ -2830,8 +2772,8 @@
         await window.IDCloud.setupNewPin(pin, remember);
         const upRes = await runAutoBackup({ silent: false, force: true });
         const countMsg = (upRes && typeof upRes.count === 'number') ? (' (' + upRes.count + ' bản ghi)') : '';
-        setCloudMsg('✔ Đã bật sao lưu mã hóa Zero-Knowledge' + countMsg + '.', 'ok');
-        status('✔ Đã đăng nhập & sao lưu mã hóa lên đám mây.', 'ok');
+        setCloudMsg('✔ Đã bật sao lưu mã hóa AES-256-GCM + OTP + PIN' + countMsg + '.', 'ok');
+        status('✔ Đã đăng nhập & sao lưu mã hóa lên Google Drive.', 'ok');
       } else {
         const res = await window.IDCloud.unlockWithPin(pin, remember);
         let mergeMsg = '';
@@ -2861,7 +2803,7 @@
   $('btnCloudReauth').onclick = () => {
     const s = window.IDCloud.loadSession();
     if (!s) return;
-    beginProviderLogin(s.provider, { reauth: true, loginHint: s.email, prompt: 'select_account' });
+    beginGoogleLogin({ reauth: true, loginHint: s.email, prompt: 'select_account' });
   };
 
   $('btnCloudBackupNow').onclick = async () => {
