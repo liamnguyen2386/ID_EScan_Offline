@@ -7,6 +7,10 @@ on:
     paths:
       - 'index.html'
       - 'excel.js'
+      - 'crypto-backup.js'
+      - 'cloud-config.js'
+      - 'cloud-auth.js'
+      - 'oauth-callback.html'
       - 'manifest.json'
       - 'sw.js'
       - 'logo.png'
@@ -38,26 +42,37 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           mkdir -p www/vendor
-          cp index.html excel.js manifest.json sw.js logo.png icon-192.png icon-512.png icon-maskable-512.png www/
+          cp index.html excel.js crypto-backup.js cloud-config.js cloud-auth.js oauth-callback.html manifest.json sw.js logo.png icon-192.png icon-512.png icon-maskable-512.png www/
           cp node_modules/zxing-wasm/dist/iife/reader/index.js www/vendor/zxing-reader.js
           cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm www/vendor/zxing_reader.wasm
           cp node_modules/html5-qrcode/html5-qrcode.min.js www/vendor/html5-qrcode.min.js
-          ls -lh www/vendor/
+          ls -lh www/ www/vendor/
 
       - name: Tạo và đồng bộ dự án Android (Capacitor)
         run: |
           npx cap add android
           npx cap sync android
 
-      - name: Tích hợp bộ quét QR Native (CameraX + ML Kit Auto-Zoom) & Đọc Chip NFC
+      - name: Tích hợp bộ quét QR Native (CameraX + ML Kit Auto-Zoom) & Đọc Chip NFC & OAuth Deep Link
         run: |
           cp native-android/java/com/coolermaster/idescan/*.java android/app/src/main/java/com/coolermaster/idescan/
           ls -la android/app/src/main/java/com/coolermaster/idescan/
 
           python3 - <<'PY'
-          # 1. Cập nhật AndroidManifest.xml (quyền Camera, NFC, Vibrate & khai báo 2 Activity native)
+          # 1. Cập nhật AndroidManifest.xml (quyền Camera, NFC, Vibrate, OAuth deep link & 2 Activity native)
           mp = 'android/app/src/main/AndroidManifest.xml'
           ms = open(mp, encoding='utf-8').read()
+          oauth_intent = (
+              '            <intent-filter>\n'
+              '                <action android:name="android.intent.action.VIEW" />\n'
+              '                <category android:name="android.intent.category.DEFAULT" />\n'
+              '                <category android:name="android.intent.category.BROWSABLE" />\n'
+              '                <data android:scheme="com.coolermaster.idescan" android:host="oauth" />\n'
+              '            </intent-filter>\n'
+          )
+          assert 'MainActivity' in ms and '</activity>' in ms, 'MainActivity not found in AndroidManifest.xml'
+          ms = ms.replace('</activity>', oauth_intent + '        </activity>', 1)
+
           perms = (
               '    <uses-permission android:name="android.permission.CAMERA" />\n'
               '    <uses-permission android:name="android.permission.NFC" />\n'
@@ -100,7 +115,7 @@ jobs:
               "    }\n"
           )
           deps_block = (
-              "    // CameraX (quét QR & MRZ trực tiếp mượt, lấy nét nhanh)\n"
+              "    // CameraX (quét QR trực tiếp mượt, lấy nét nhanh)\n"
               "    implementation 'androidx.camera:camera-core:1.4.2'\n"
               "    implementation 'androidx.camera:camera-camera2:1.4.2'\n"
               "    implementation 'androidx.camera:camera-lifecycle:1.4.2'\n"
@@ -165,10 +180,10 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Đổi tên và tải lên file APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk ID-EScan.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk ID-Scan.apk
 
       - name: Lưu file APK
         uses: actions/upload-artifact@v4
         with:
-          name: ID-EScan-apk
-          path: ID-EScan.apk
+          name: ID-Scan-apk
+          path: ID-Scan.apk

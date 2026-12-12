@@ -1,8 +1,11 @@
-const CACHE_NAME = 'idescan-v10';
+const CACHE_NAME = 'idescan-v11';
 const APP_ASSETS = [
   './',
   './index.html',
   './excel.js',
+  './crypto-backup.js',
+  './cloud-config.js',
+  './cloud-auth.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -39,6 +42,9 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(req.url);
   const isSameOrigin = url.origin === self.location.origin;
+  const isOAuthCallback = isSameOrigin && (url.pathname.endsWith('/oauth-callback.html') || url.searchParams.has('code') || url.searchParams.has('error'));
+  if (isOAuthCallback) return;
+
   const isVendor = isSameOrigin && url.pathname.indexOf('/vendor/') !== -1;
   const isQrCdn = url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fastly.jsdelivr.net';
 

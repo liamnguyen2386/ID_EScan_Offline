@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ID Scan — Đang quay lại ứng dụng</title>
+<style>
+  body {
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #f2f6fa; color: #14202e; padding: 20px; box-sizing: border-box;
+  }
+  .card {
+    width: 100%; max-width: 380px; background: #fff; border-radius: 16px; padding: 24px 20px;
+    text-align: center; box-shadow: 0 8px 28px rgba(20, 32, 46, .12);
+  }
+  h1 { margin: 0 0 8px; font-size: 20px; color: #004d9e; }
+  p { margin: 0 0 18px; font-size: 14px; color: #5d6b7b; line-height: 1.5; }
+  .btn {
+    display: inline-block; width: 100%; padding: 13px 16px; border-radius: 11px;
+    background: linear-gradient(135deg, #0065ca 0%, #028e88 100%);
+    color: #fff; font-size: 15px; font-weight: 700; text-decoration: none; box-sizing: border-box;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>ID Scan</h1>
+  <p id="msg">Đang chuyển kết quả xác thực về ứng dụng ID Scan...</p>
+  <a id="openApp" class="btn" href="com.coolermaster.idescan://oauth">Quay lại ứng dụng ID Scan</a>
+</div>
+<script>
+  (function () {
+    var target = 'com.coolermaster.idescan://oauth' + (window.location.search || '') + (window.location.hash || '');
+    var link = document.getElementById('openApp');
+    if (link) link.href = target;
+    try {
+      window.location.replace(target);
+    } catch (e) {
+      window.location.href = target;
+    }
+    setTimeout(function () {
+      var m = document.getElementById('msg');
+      if (m) m.textContent = 'Nếu ứng dụng chưa tự mở lại, hãy bấm nút bên dưới để quay về ID Scan.';
+    }, 1500);
+  })();
+</script>
+</body>
+</html>

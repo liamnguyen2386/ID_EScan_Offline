@@ -1,6 +1,6 @@
 {
-  "name": "ID EScan",
-  "short_name": "ID EScan",
+  "name": "ID Scan",
+  "short_name": "ID Scan",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

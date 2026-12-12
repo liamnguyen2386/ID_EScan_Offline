@@ -7,6 +7,10 @@ on:
     paths:
       - 'index.html'
       - 'excel.js'
+      - 'crypto-backup.js'
+      - 'cloud-config.js'
+      - 'cloud-auth.js'
+      - 'oauth-callback.html'
       - 'manifest.json'
       - 'sw.js'
       - 'logo.png'
@@ -39,7 +43,7 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           mkdir -p _site/vendor
-          cp index.html excel.js manifest.json sw.js logo.png icon-192.png icon-512.png icon-maskable-512.png _site/
+          cp index.html excel.js crypto-backup.js cloud-config.js cloud-auth.js oauth-callback.html manifest.json sw.js logo.png icon-192.png icon-512.png icon-maskable-512.png _site/
           cp node_modules/zxing-wasm/dist/iife/reader/index.js _site/vendor/zxing-reader.js
           cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm _site/vendor/zxing_reader.wasm
           cp node_modules/html5-qrcode/html5-qrcode.min.js _site/vendor/html5-qrcode.min.js

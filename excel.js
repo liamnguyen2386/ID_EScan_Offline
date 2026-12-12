@@ -1,4 +1,4 @@
-// ID EScan — Bộ xuất & nhập file Excel (.xlsx) thuần JavaScript, hoạt động hoàn toàn ngoại tuyến.
+// ID Scan — Bộ xuất & nhập file Excel (.xlsx) thuần JavaScript, hoạt động hoàn toàn ngoại tuyến.
 // - Xuất chuẩn OpenXML (.xlsx) ECMA-376, tự tách từng tháng thành từng sheet MM.YYYY (mới nhất bên trái -> cũ dần bên phải).
 // - Nhập đọc được cả file .xlsx chưa nén (STORE) và file đã lưu lại bằng Microsoft Excel/LibreOffice (DEFLATE + sharedStrings).
 (function (root, factory) {
