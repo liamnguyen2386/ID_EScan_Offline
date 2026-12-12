@@ -56,16 +56,16 @@
   .btn-nfc:active { background: #d9ebff; transform: scale(.99); }
   .btn-nfc:disabled { opacity: .45; cursor: default; transform: none; }
 
-  .actions { display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
   .btn-sub { display: flex; align-items: center; justify-content: center; gap: 7px;
-    padding: 13px 12px; font-size: 15.5px; font-weight: 700; border-radius: 12px; cursor: pointer;
-    border: 0; transition: transform .08s ease, opacity .15s ease; }
+    min-height: 48px; padding: 12px 10px; font-size: 15px; font-weight: 700; border-radius: 12px;
+    cursor: pointer; border: 0; transition: transform .08s ease, opacity .15s ease; }
   .btn-sub:active { transform: scale(.98); }
   .btn-sub:disabled { opacity: .45; cursor: default; transform: none; }
   .btn-excel { background: var(--ok); color: #fff; box-shadow: 0 3px 10px rgba(24, 128, 56, .2); }
   .btn-excel:active { background: var(--ok-dark); }
-  .btn-danger-outline { background: #fff; color: var(--err); border: 1.5px solid #f2c6c2; }
-  .btn-danger-outline:active { background: var(--err-bg); }
+  .btn-import { background: #fff; color: var(--brand-dark); border: 1.5px solid #b8d4f4; }
+  .btn-import:active { background: #e3eefa; }
 
   #status { text-align: center; font-size: 15.5px; font-weight: 600; min-height: 22px;
     margin: 6px 0 8px; line-height: 1.4; }
@@ -110,9 +110,6 @@
   .rec-sub strong { color: var(--ink); font-weight: 600; }
   .rec-side { display: flex; align-items: center; gap: 6px; flex: none; }
   .rec-time { font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .rec-del { border: 1px solid #f2c6c2; background: #fff; color: var(--err); border-radius: 7px;
-    padding: 4px 9px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-  .rec-del:active { background: var(--err-bg); }
 
   .rec-detail { display: none; margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--line);
     font-size: 13.5px; color: var(--ink); }
@@ -139,11 +136,17 @@
   .extra-field input:focus, .extra-field select:focus, .extra-field textarea:focus {
     background: #fff; border-color: var(--brand); }
   .extra-field textarea { resize: vertical; min-height: 54px; line-height: 1.4; }
-  .extra-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
-  .btn-save-extra { padding: 8px 14px; font-size: 13.5px; font-weight: 700; border: 0;
-    border-radius: 8px; background: var(--brand); color: #fff; cursor: pointer; }
+  .extra-saved { font-size: 12.5px; font-weight: 600; color: var(--ok); min-height: 0; }
+  .extra-saved:empty { display: none; }
+  .extra-actions { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; margin-top: 2px; }
+  .btn-save-extra, .btn-del-extra {
+    height: 38px; display: inline-flex; align-items: center; justify-content: center;
+    padding: 0 16px; font-size: 13.5px; font-weight: 700; border-radius: 8px; cursor: pointer;
+    box-sizing: border-box; }
+  .btn-save-extra { border: 0; background: var(--brand); color: #fff; }
   .btn-save-extra:active { background: var(--brand-dark); }
-  .extra-saved { font-size: 12.5px; font-weight: 600; color: var(--ok); }
+  .btn-del-extra { border: 1.5px solid #f2c6c2; background: #fff; color: var(--err); min-width: 78px; }
+  .btn-del-extra:active { background: var(--err-bg); }
 
   .empty { text-align: center; padding: 28px 16px; color: var(--muted); font-size: 14.5px;
     background: #fff; border-radius: 12px; border: 1px dashed var(--line); line-height: 1.5; }
@@ -151,20 +154,29 @@
     font-weight: 600; border: 1px solid var(--line); border-radius: 10px; background: #fff;
     color: var(--brand); cursor: pointer; }
 
-  /* Hộp thoại nổi (Xuất Excel / Xác nhận xóa) */
+  /* Hộp thoại nổi (Xuất dữ liệu / Xác nhận xóa) */
   .modal-bg { position: fixed; inset: 0; z-index: 900; background: rgba(20, 32, 46, .48);
     display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
   @media (min-width: 520px) { .modal-bg { align-items: center; } }
   .modal { width: 100%; max-width: 440px; background: #fff; border-radius: 16px; padding: 18px;
     box-shadow: 0 12px 36px rgba(0, 0, 0, .22); }
   .modal h2 { margin: 0 0 8px; font-size: 18px; color: var(--ink); }
-  .modal p { margin: 0 0 14px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+  .modal p { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
   .modal-warn { background: var(--warn-bg); color: var(--warn); padding: 10px 12px; border-radius: 10px;
     font-size: 13.5px; margin-bottom: 14px; line-height: 1.4; }
+  .exp-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+  .exp-tab { padding: 9px 6px; font-size: 13.5px; font-weight: 700; border-radius: 9px;
+    border: 1.5px solid var(--line); background: #f6f9fc; color: var(--muted); cursor: pointer; }
+  .exp-tab.active { background: #e3eefa; border-color: var(--brand); color: var(--brand-dark); }
+  .exp-select { width: 100%; padding: 11px 12px; font-size: 14.5px; border: 1.5px solid var(--line);
+    border-radius: 10px; background: #fff; color: var(--ink); margin-bottom: 10px; }
+  .exp-summary { background: #f2f7fc; border: 1px solid #d5e5f7; border-radius: 10px;
+    padding: 10px 12px; font-size: 13px; color: var(--brand-dark); line-height: 1.45; margin-bottom: 14px; }
   .modal-btns { display: flex; flex-direction: column; gap: 9px; }
   .mbtn { width: 100%; padding: 13px 14px; font-size: 15.5px; font-weight: 700; border-radius: 11px;
     border: 0; cursor: pointer; text-align: center; }
   .mbtn.primary { background: var(--ok); color: #fff; }
+  .mbtn.primary:disabled { opacity: .45; cursor: default; }
   .mbtn.secondary { background: var(--brand); color: #fff; }
   .mbtn.danger { background: var(--err); color: #fff; }
   .mbtn.danger-soft { background: var(--err-bg); color: var(--err); }
@@ -274,22 +286,23 @@
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
           <polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>
         </svg>
-        <span id="btnExportLabel">Xuất Excel</span>
+        <span id="btnExportLabel">Xuất dữ liệu</span>
       </button>
-      <button class="btn-sub btn-danger-outline" id="btnClear" type="button">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-          <path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+      <button class="btn-sub btn-import" id="btnImport" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/><path d="M12 12v6"/><path d="m9 15 3-3 3 3"/>
         </svg>
-        <span>Xóa dữ liệu</span>
+        <span>Nhập dữ liệu</span>
       </button>
     </div>
+    <input type="file" id="importFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden>
 
     <div id="status" role="status" aria-live="polite"></div>
     <div id="counter"></div>
 
     <div class="toolbar">
-      <select id="dateFilter" aria-label="Lọc theo ngày quét"></select>
+      <select id="dateFilter" aria-label="Lọc theo tháng hoặc ngày quét"></select>
       <div class="search-wrap">
         <input type="search" id="searchInput" placeholder="Tìm CCCD, họ tên, SĐT, nhà thầu..." autocomplete="off">
         <button type="button" id="btnClearSearch" aria-label="Xóa từ khóa">×</button>
@@ -334,12 +347,23 @@
   </div>
 </div>
 
-<!-- Hộp thoại chọn phạm vi xuất Excel -->
+<!-- Hộp thoại chọn phạm vi xuất dữ liệu Excel (Ngày / Tháng / Năm / Tất cả) -->
 <div class="modal-bg" id="exportModal" hidden role="dialog" aria-modal="true" aria-labelledby="exportTitle">
   <div class="modal">
-    <h2 id="exportTitle">Xuất file Excel (.xlsx)</h2>
-    <p>Số Căn cước, CMND và Số điện thoại được định dạng văn bản để giữ số 0 ở đầu; Ngày sinh và Ngày cấp định dạng dd/MM/yyyy.</p>
-    <div class="modal-btns" id="exportChoices"></div>
+    <h2 id="exportTitle">Xuất dữ liệu (.xlsx)</h2>
+    <p>Mỗi tháng tách riêng 1 sheet <b>MM.YYYY</b> (mới nhất bên trái → cũ dần bên phải). Số Căn cước, CMND, SĐT giữ số 0 ở đầu.</p>
+    <div class="exp-tabs" id="expTabs" role="tablist">
+      <button type="button" class="exp-tab" data-mode="day">Ngày</button>
+      <button type="button" class="exp-tab" data-mode="month">Tháng</button>
+      <button type="button" class="exp-tab" data-mode="year">Năm</button>
+      <button type="button" class="exp-tab" data-mode="all">Tất cả</button>
+    </div>
+    <select id="expValueSelect" class="exp-select" aria-label="Chọn thời gian xuất dữ liệu"></select>
+    <div class="exp-summary" id="expSummary"></div>
+    <div class="modal-btns">
+      <button type="button" class="mbtn primary" id="btnConfirmExport">Xuất dữ liệu (.xlsx)</button>
+      <button type="button" class="mbtn cancel" id="btnCloseExport">Đóng</button>
+    </div>
   </div>
 </div>
 
@@ -586,7 +610,16 @@
     $('status').className = cls || '';
   }
 
-  // ---------- Lọc theo ngày và tìm kiếm ----------
+  // ---------- Lọc theo tháng / ngày và tìm kiếm ----------
+  function monthKeyFromDateKey(dk) {
+    return String(dk || '').slice(0, 7); // YYYY-MM
+  }
+
+  function formatMonthKeyDot(mk) {
+    const p = String(mk || '').split('-');
+    return p.length === 2 ? (p[1] + '.' + p[0]) : mk; // MM.YYYY
+  }
+
   function getDateCounts() {
     const map = new Map();
     for (let i = 0; i < records.length; i++) {
@@ -596,10 +629,32 @@
     return map;
   }
 
+  function getMonthCounts() {
+    const map = new Map();
+    for (let i = 0; i < records.length; i++) {
+      const mk = monthKeyFromDateKey(records[i].dateKey);
+      if (mk) map.set(mk, (map.get(mk) || 0) + 1);
+    }
+    return map;
+  }
+
+  function getYearCounts() {
+    const map = new Map();
+    for (let i = 0; i < records.length; i++) {
+      const y = String(records[i].dateKey || '').slice(0, 4);
+      if (y) map.set(y, (map.get(y) || 0) + 1);
+    }
+    return map;
+  }
+
   function getScopedRecords(scope) {
     const tk = todayKey();
     if (scope === 'today') return records.filter(r => r.dateKey === tk);
     if (scope === 'all' || !scope) return records.slice();
+    if (scope.indexOf('m:') === 0) {
+      const mk = scope.slice(2);
+      return records.filter(r => monthKeyFromDateKey(r.dateKey) === mk);
+    }
     return records.filter(r => r.dateKey === scope);
   }
 
@@ -633,22 +688,37 @@
 
   function syncDateFilterOptions() {
     const sel = $('dateFilter');
-    const counts = getDateCounts();
+    const dateCounts = getDateCounts();
+    const monthCounts = getMonthCounts();
     const tk = todayKey();
-    const todayCount = counts.get(tk) || 0;
-    const otherDates = Array.from(counts.keys()).filter(k => k !== tk).sort().reverse();
+    const todayCount = dateCounts.get(tk) || 0;
+    const monthsDesc = Array.from(monthCounts.keys()).sort((a, b) => b.localeCompare(a));
+    const otherDates = Array.from(dateCounts.keys()).filter(k => k !== tk).sort((a, b) => b.localeCompare(a));
 
-    if (selectedDate !== 'all' && selectedDate !== 'today' && !counts.has(selectedDate)) {
+    const validMonth = selectedDate.indexOf('m:') === 0 && monthCounts.has(selectedDate.slice(2));
+    if (selectedDate !== 'all' && selectedDate !== 'today' && !validMonth && !dateCounts.has(selectedDate)) {
       selectedDate = 'all';
     }
 
     const opts = [
-      '<option value="all">Tất cả ngày (' + records.length + ')</option>',
+      '<option value="all">Tất cả (' + records.length + ')</option>',
       '<option value="today">Hôm nay · ' + formatDateKeyVN(tk) + ' (' + todayCount + ')</option>'
     ];
-    for (let i = 0; i < otherDates.length; i++) {
-      const dk = otherDates[i];
-      opts.push('<option value="' + esc(dk) + '">Ngày ' + formatDateKeyVN(dk) + ' (' + counts.get(dk) + ')</option>');
+    if (monthsDesc.length > 0) {
+      opts.push('<optgroup label="Theo tháng (MM.YYYY)">');
+      for (let i = 0; i < monthsDesc.length; i++) {
+        const mk = monthsDesc[i];
+        opts.push('<option value="m:' + esc(mk) + '">Tháng ' + formatMonthKeyDot(mk) + ' (' + monthCounts.get(mk) + ')</option>');
+      }
+      opts.push('</optgroup>');
+    }
+    if (otherDates.length > 0) {
+      opts.push('<optgroup label="Theo ngày">');
+      for (let i = 0; i < otherDates.length; i++) {
+        const dk = otherDates[i];
+        opts.push('<option value="' + esc(dk) + '">Ngày ' + formatDateKeyVN(dk) + ' (' + dateCounts.get(dk) + ')</option>');
+      }
+      opts.push('</optgroup>');
     }
     sel.innerHTML = opts.join('');
     sel.value = selectedDate;
@@ -664,8 +734,7 @@
       'Hôm nay: ' + todayCount + '  |  Tổng đã lưu: ' + records.length + '  |  Trùng bỏ qua: ' + dupCount;
 
     $('btnExport').disabled = records.length === 0;
-    $('btnClear').disabled = records.length === 0;
-    $('btnExportLabel').textContent = records.length ? ('Xuất Excel (' + records.length + ')') : 'Xuất Excel';
+    $('btnExportLabel').textContent = records.length ? ('Xuất dữ liệu (' + records.length + ')') : 'Xuất dữ liệu';
 
     $('btnClearSearch').classList.toggle('show', searchQuery.length > 0);
 
@@ -679,7 +748,7 @@
 
     if (records.length === 0) {
       $('list').innerHTML =
-        '<li class="empty">Chưa có dữ liệu nào được lưu trên thiết bị.<br>Bấm <b>Scan QR</b> để quét thẻ CCCD.</li>';
+        '<li class="empty">Chưa có dữ liệu nào được lưu trên thiết bị.<br>Bấm <b>Scan QR</b> để quét thẻ CCCD hoặc <b>Nhập dữ liệu</b> từ file Excel.</li>';
       $('btnMore').hidden = true;
       return;
     }
@@ -724,7 +793,6 @@
             '</div>' +
             '<div class="rec-side">' +
               '<span class="rec-time">' + esc(formatTimeShort(r.ts, r.dateKey)) + '</span>' +
-              '<button type="button" class="rec-del" data-act="del" data-id="' + esc(r.id) + '">Xóa</button>' +
             '</div>' +
           '</div>' +
           '<div class="rec-detail">' +
@@ -758,9 +826,10 @@
               '<label class="extra-field"><span>Ghi chú</span>' +
                 '<textarea rows="2" placeholder="Nhập ghi chú..." data-field="note">' + esc(r.note || '') + '</textarea>' +
               '</label>' +
+              '<div class="extra-saved" data-role="extra-saved"></div>' +
               '<div class="extra-actions">' +
                 '<button type="button" class="btn-save-extra" data-act="save-extra">Lưu thông tin</button>' +
-                '<span class="extra-saved" data-role="extra-saved"></span>' +
+                '<button type="button" class="btn-del-extra" data-act="del" data-id="' + esc(r.id) + '">Xóa</button>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -899,11 +968,15 @@
   }
 
   async function exportRecords(list, filename, scopeLabel) {
-    if (!list.length) { status('Không có dữ liệu để xuất Excel.', 'err'); return; }
+    if (!list.length) { status('Không có dữ liệu để xuất.', 'err'); return; }
     if (!window.IDExcel) { status('✘ Không nạp được mô-đun xuất Excel (excel.js).', 'err'); return; }
 
     const ordered = list.slice().sort((a, b) => a.ts - b.ts);
-    const bytes = window.IDExcel.buildXlsx(ordered, { sheetName: 'Danh sách CCCD' });
+    const bytes = window.IDExcel.buildXlsx(ordered, { splitByMonth: true });
+    const monthGroups = window.IDExcel.groupRecordsByMonthDesc(ordered);
+    const sheetNote = monthGroups.length > 1
+      ? (' (' + monthGroups.length + ' sheet: ' + monthGroups.map(g => g.sheetName).join(', ') + ')')
+      : (' (sheet ' + (monthGroups[0] ? monthGroups[0].sheetName : '') + ')');
 
     if (NativeFilesystem) {
       try {
@@ -932,7 +1005,7 @@
               title: filename,
               text: 'Dữ liệu quét CCCD (' + ordered.length + ' bản ghi)',
               files: [cached.uri],
-              dialogTitle: 'Xuất file Excel'
+              dialogTitle: 'Xuất dữ liệu Excel'
             });
           } catch (shareErr) {
             const msg = String((shareErr && shareErr.message) || shareErr || '');
@@ -941,8 +1014,8 @@
         }
 
         status(
-          '✔ Đã xuất ' + ordered.length + ' bản ghi (' + scopeLabel + ') ra ' + filename +
-          (savedDocPath ? ' (đã lưu trong ' + savedDocPath + ')' : '') + '.',
+          '✔ Đã xuất ' + ordered.length + ' bản ghi (' + scopeLabel + ')' + sheetNote + ' ra ' + filename +
+          (savedDocPath ? ' — lưu tại ' + savedDocPath : '') + '.',
           'ok'
         );
         return;
@@ -964,7 +1037,7 @@
               title: filename,
               text: 'Dữ liệu quét CCCD (' + ordered.length + ' bản ghi)'
             });
-            status('✔ Đã xuất ' + ordered.length + ' bản ghi (' + scopeLabel + ') ra file ' + filename + '.', 'ok');
+            status('✔ Đã xuất ' + ordered.length + ' bản ghi (' + scopeLabel + ')' + sheetNote + ' ra file ' + filename + '.', 'ok');
             return;
           } catch (shareErr) {
             const msg = String((shareErr && (shareErr.name || shareErr.message)) || shareErr || '');
@@ -983,7 +1056,7 @@
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      status('✔ Đã xuất ' + ordered.length + ' bản ghi (' + scopeLabel + ') ra file ' + filename + '.', 'ok');
+      status('✔ Đã xuất ' + ordered.length + ' bản ghi (' + scopeLabel + ')' + sheetNote + ' ra file ' + filename + '.', 'ok');
     } catch (e) {
       status('✘ Không tải được file Excel: ' + ((e && e.message) || e), 'err');
     }
@@ -994,64 +1067,201 @@
     $('deleteModal').hidden = true;
   }
 
-  function openExportDialog() {
-    if (!records.length) { status('Chưa có dữ liệu để xuất Excel.', 'err'); return; }
-    const tk = todayKey();
-    const todayList = records.filter(r => r.dateKey === tk);
-    const filteredList = getFilteredRecords();
-    const counts = getDateCounts();
-    const onlyToday = counts.size === 1 && counts.has(tk);
+  let exportMode = 'month'; // 'day' | 'month' | 'year' | 'all'
 
-    if (onlyToday && !searchQuery.trim()) {
-      exportRecords(todayList, makeFilename(tk), 'hôm nay');
+  function getExportSelection() {
+    const val = $('expValueSelect').value;
+    let list = [];
+    let tag = '';
+    let label = '';
+    if (exportMode === 'day') {
+      list = records.filter(r => r.dateKey === val);
+      tag = 'Ngay_' + formatDateKeyVN(val).replace(/\//g, '-');
+      label = 'ngày ' + formatDateKeyVN(val);
+    } else if (exportMode === 'month') {
+      list = records.filter(r => monthKeyFromDateKey(r.dateKey) === val);
+      const dot = formatMonthKeyDot(val);
+      tag = 'Thang_' + dot;
+      label = 'tháng ' + dot;
+    } else if (exportMode === 'year') {
+      list = records.filter(r => String(r.dateKey || '').slice(0, 4) === val);
+      tag = 'Nam_' + val;
+      label = 'năm ' + val;
+    } else {
+      list = records.slice();
+      tag = 'TatCa_' + formatMonthKeyDot(todayKey().slice(0, 7));
+      label = 'tất cả';
+    }
+    return { list: list, tag: tag, label: label };
+  }
+
+  function updateExportSummary() {
+    const sel = getExportSelection();
+    const groups = window.IDExcel ? window.IDExcel.groupRecordsByMonthDesc(sel.list) : [];
+    const btn = $('btnConfirmExport');
+    btn.disabled = sel.list.length === 0;
+    if (!sel.list.length) {
+      $('expSummary').textContent = 'Không có bản ghi nào trong khoảng thời gian đã chọn.';
       return;
     }
+    const sheetNames = groups.map(g => g.sheetName).join('  →  ');
+    $('expSummary').innerHTML =
+      '<b>' + sel.list.length + ' bản ghi</b> (' + esc(sel.label) + ')<br>' +
+      'Sheet Excel (' + groups.length + '): <b>' + esc(sheetNames) + '</b>';
+  }
 
-    const box = $('exportChoices');
-    box.innerHTML = '';
-
-    function addChoice(label, cls, fn) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'mbtn ' + cls;
-      b.textContent = label;
-      b.onclick = () => { closeModals(); fn(); };
-      box.appendChild(b);
+  function setExportMode(mode) {
+    exportMode = mode;
+    $('expTabs').querySelectorAll('.exp-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
+    const sel = $('expValueSelect');
+    const tk = todayKey();
+    if (mode === 'all') {
+      sel.hidden = true;
+      sel.innerHTML = '';
+      updateExportSummary();
+      return;
     }
-
-    if (todayList.length > 0) {
-      addChoice(
-        'Xuất dữ liệu hôm nay · ' + formatDateKeyVN(tk) + ' (' + todayList.length + ')',
-        'primary',
-        () => exportRecords(todayList, makeFilename(tk), 'hôm nay')
-      );
+    sel.hidden = false;
+    const opts = [];
+    if (mode === 'day') {
+      const counts = getDateCounts();
+      const days = Array.from(counts.keys()).sort((a, b) => b.localeCompare(a));
+      days.forEach(dk => {
+        const prefix = dk === tk ? 'Hôm nay · ' : 'Ngày ';
+        opts.push('<option value="' + esc(dk) + '">' + prefix + formatDateKeyVN(dk) + ' (' + counts.get(dk) + ' bản ghi)</option>');
+      });
+    } else if (mode === 'month') {
+      const counts = getMonthCounts();
+      const months = Array.from(counts.keys()).sort((a, b) => b.localeCompare(a));
+      months.forEach(mk => {
+        opts.push('<option value="' + esc(mk) + '">Tháng ' + formatMonthKeyDot(mk) + ' (' + counts.get(mk) + ' bản ghi)</option>');
+      });
+    } else if (mode === 'year') {
+      const counts = getYearCounts();
+      const years = Array.from(counts.keys()).sort((a, b) => b.localeCompare(a));
+      years.forEach(yr => {
+        opts.push('<option value="' + esc(yr) + '">Năm ' + esc(yr) + ' (' + counts.get(yr) + ' bản ghi)</option>');
+      });
     }
-
-    const isCustomFilter =
-      (selectedDate !== 'all' && selectedDate !== 'today') || searchQuery.trim().length > 0;
-    if (isCustomFilter && filteredList.length > 0 && filteredList.length !== records.length) {
-      const lbl = selectedDate !== 'all' && selectedDate !== 'today'
-        ? 'Ngày ' + formatDateKeyVN(selectedDate) + (searchQuery.trim() ? ' (đang tìm)' : '')
-        : 'Kết quả đang tìm';
-      const tag = selectedDate !== 'all' && selectedDate !== 'today' ? selectedDate : 'Loc';
-      addChoice(
-        'Xuất theo bộ lọc: ' + lbl + ' (' + filteredList.length + ')',
-        'secondary',
-        () => exportRecords(filteredList, makeFilename(tag), lbl)
-      );
+    sel.innerHTML = opts.join('');
+    if (mode === 'day' && selectedDate !== 'all' && selectedDate !== 'today' && selectedDate.indexOf('m:') !== 0) {
+      sel.value = selectedDate;
+    } else if (mode === 'month' && selectedDate.indexOf('m:') === 0) {
+      sel.value = selectedDate.slice(2);
     }
+    updateExportSummary();
+  }
 
-    addChoice(
-      'Xuất tất cả dữ liệu (' + records.length + ' bản ghi)',
-      todayList.length > 0 ? 'secondary' : 'primary',
-      () => exportRecords(records, makeFilename('TatCa_' + tk), 'tất cả')
-    );
-
-    addChoice('Đóng', 'cancel', () => {});
+  function openExportDialog() {
+    if (!records.length) { status('Chưa có dữ liệu để xuất.', 'err'); return; }
+    const defaultMode = selectedDate === 'today' || (selectedDate !== 'all' && selectedDate.indexOf('m:') !== 0)
+      ? 'day'
+      : (selectedDate.indexOf('m:') === 0 ? 'month' : (getMonthCounts().size > 1 ? 'year' : 'month'));
+    setExportMode(defaultMode);
     $('exportModal').hidden = false;
   }
 
-  // ---------- Xóa từng bản ghi / xóa toàn bộ ----------
+  // ---------- Nhập & đồng bộ dữ liệu từ file Excel (.xlsx) ----------
+  async function handleImportFiles(fileList) {
+    if (!fileList || !fileList.length) return;
+    if (!window.IDExcel || !window.IDExcel.parseXlsx) {
+      status('✘ Không nạp được bộ đọc Excel (excel.js).', 'err');
+      return;
+    }
+
+    status('Đang đọc và đồng bộ dữ liệu từ file Excel...', 'wait');
+    let added = 0;
+    let updated = 0;
+    let skipped = 0;
+    let filesOk = 0;
+    let lastErr = '';
+
+    for (let fi = 0; fi < fileList.length; fi++) {
+      const file = fileList[fi];
+      try {
+        const buf = await file.arrayBuffer();
+        const parsed = window.IDExcel.parseXlsx(new Uint8Array(buf));
+        if (!parsed || !Array.isArray(parsed.records)) continue;
+        filesOk++;
+
+        for (let i = 0; i < parsed.records.length; i++) {
+          const item = parsed.records[i];
+          if (!item || !Array.isArray(item.f) || item.f.length < FIELD_COUNT) continue;
+          const f = item.f.slice(0, FIELD_COUNT).map(x => String(x == null ? '' : x).trim());
+          if (!f[0] && !f[2]) continue;
+
+          const phone = String(item.phone || '').trim();
+          const marital = normalizeMarital(item.marital);
+          const contractor = String(item.contractor || '').trim();
+          const note = String(item.note || '').trim();
+
+          const k = keyOf(f);
+          const hit = recordKeys.get(k) || (/^\d{12}$/.test(f[0]) ? recordByCccd.get(f[0]) : null);
+          if (hit) {
+            let changed = false;
+            const rec = hit.rec;
+            // Bổ sung thông tin còn thiếu từ file nhập mà không ghi đè dữ liệu đã có
+            for (let idx = 0; idx < FIELD_COUNT; idx++) {
+              if (!rec.f[idx] && f[idx]) { rec.f[idx] = f[idx]; changed = true; }
+            }
+            if (!rec.phone && phone) { rec.phone = phone; changed = true; }
+            if (!rec.marital && marital) { rec.marital = marital; changed = true; }
+            if (!rec.contractor && contractor) { rec.contractor = contractor; changed = true; }
+            if (!rec.note && note) { rec.note = note; changed = true; }
+            if (changed) updated++; else skipped++;
+          } else {
+            const ts = Number(item.ts) || Date.now();
+            const dk = item.dateKey || localDateKey(ts);
+            const rec = {
+              id: ts + '_' + Math.random().toString(36).slice(2, 7) + '_' + i,
+              ts: ts,
+              dateKey: dk,
+              source: 'qr',
+              f: f,
+              phone: phone,
+              marital: marital,
+              contractor: contractor,
+              note: note
+            };
+            records.push(rec);
+            const entry = { rec: rec, stt: records.length };
+            recordKeys.set(keyOf(rec.f), entry);
+            if (/^\d{12}$/.test(rec.f[0])) recordByCccd.set(rec.f[0], entry);
+            added++;
+          }
+        }
+      } catch (e) {
+        lastErr = (e && e.message) || String(e);
+      }
+    }
+
+    if (added > 0 || updated > 0) {
+      records.sort((a, b) => a.ts - b.ts);
+      rebuildKeyMap();
+      persistRecords();
+      selectedDate = 'all';
+      render();
+    }
+
+    if (filesOk === 0) {
+      status('✘ Không đọc được file Excel vừa chọn' + (lastErr ? ' (' + lastErr + ')' : '') + '.', 'err');
+      return;
+    }
+
+    const parts = [];
+    if (added) parts.push('thêm mới ' + added);
+    if (updated) parts.push('cập nhật bổ sung ' + updated);
+    if (skipped) parts.push('trùng bỏ qua ' + skipped);
+    if (!parts.length) {
+      status('Không tìm thấy bản ghi CCCD nào trong file vừa chọn.', 'dupc');
+    } else {
+      status('✔ Đã nhập dữ liệu (' + filesOk + ' file): ' + parts.join(', ') + ' bản ghi.', 'ok');
+    }
+  }
+
+  // ---------- Xóa từng bản ghi ----------
   function confirmDeleteOne(id) {
     const rec = records.find(r => r.id === id);
     if (!rec) return;
@@ -1086,69 +1296,6 @@
     bCancel.onclick = closeModals;
     box.appendChild(bCancel);
 
-    $('deleteModal').hidden = false;
-  }
-
-  function openClearDialog() {
-    if (!records.length) return;
-    const tk = todayKey();
-    const todayList = records.filter(r => r.dateKey === tk);
-    const scopedList = selectedDate === 'all' ? [] : getScopedRecords(selectedDate);
-
-    $('deleteTitle').textContent = 'Xóa dữ liệu trên thiết bị';
-    $('deleteDesc').textContent = 'Chọn nhóm dữ liệu bạn muốn xóa khỏi bộ nhớ thiết bị:';
-    $('deleteWarn').hidden = false;
-
-    const box = $('deleteChoices');
-    box.innerHTML = '';
-
-    function addDel(label, cls, fn) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'mbtn ' + cls;
-      b.textContent = label;
-      b.onclick = () => { closeModals(); fn(); };
-      box.appendChild(b);
-    }
-
-    if (selectedDate !== 'all' && scopedList.length > 0 && scopedList.length < records.length) {
-      const targetKey = selectedDate === 'today' ? tk : selectedDate;
-      const lbl = selectedDate === 'today'
-        ? 'Xóa dữ liệu hôm nay (' + scopedList.length + ' bản ghi)'
-        : 'Xóa dữ liệu ngày ' + formatDateKeyVN(targetKey) + ' (' + scopedList.length + ' bản ghi)';
-      addDel(lbl, 'danger-soft', () => {
-        records = records.filter(r => r.dateKey !== targetKey);
-        rebuildKeyMap();
-        persistRecords();
-        selectedDate = 'all';
-        status('Đã xóa ' + scopedList.length + ' bản ghi ngày ' + formatDateKeyVN(targetKey) + '.', 'ok');
-        render();
-      });
-    } else if (selectedDate === 'all' && todayList.length > 0 && todayList.length < records.length) {
-      addDel('Chỉ xóa dữ liệu hôm nay (' + todayList.length + ' bản ghi)', 'danger-soft', () => {
-        records = records.filter(r => r.dateKey !== tk);
-        rebuildKeyMap();
-        persistRecords();
-        status('Đã xóa ' + todayList.length + ' bản ghi hôm nay.', 'ok');
-        render();
-      });
-    }
-
-    addDel('Xóa toàn bộ dữ liệu (' + records.length + ' bản ghi)', 'danger', () => {
-      const total = records.length;
-      records = [];
-      openIds.clear();
-      dupCount = 0;
-      rebuildKeyMap();
-      persistRecords();
-      selectedDate = 'all';
-      searchQuery = '';
-      $('searchInput').value = '';
-      status('Đã xóa toàn bộ ' + total + ' bản ghi trên thiết bị.', 'ok');
-      render();
-    });
-
-    addDel('Hủy', 'cancel', () => {});
     $('deleteModal').hidden = false;
   }
 
@@ -1821,7 +1968,25 @@
   });
 
   $('btnExport').onclick = openExportDialog;
-  $('btnClear').onclick = openClearDialog;
+  $('btnImport').onclick = () => $('importFile').click();
+  $('importFile').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length) await handleImportFiles(files);
+  });
+
+  $('expTabs').addEventListener('click', e => {
+    const tab = e.target.closest('button[data-mode]');
+    if (tab) setExportMode(tab.dataset.mode);
+  });
+  $('expValueSelect').addEventListener('change', updateExportSummary);
+  $('btnConfirmExport').onclick = () => {
+    const sel = getExportSelection();
+    if (!sel.list.length) return;
+    closeModals();
+    exportRecords(sel.list, makeFilename(sel.tag), sel.label);
+  };
+  $('btnCloseExport').onclick = closeModals;
 
   $('dateFilter').addEventListener('change', () => {
     selectedDate = $('dateFilter').value;
